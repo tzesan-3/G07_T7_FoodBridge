@@ -51,23 +51,5 @@ public class DonationRequest {
         return requestId + "," + donationId + ","
                + recipientId + "," + quantity + "," + status;
     }
-     
-     public static void main(String[] args) {
-
-    DonationRequest request = new DonationRequest();
-
-    request.createRequest("R001", "U003", "D001", 10);
-
-    System.out.println(request.getRequestId());
-    System.out.println(request.getRecipientId());
-    System.out.println(request.getDonationId());
-    System.out.println(request.getQuantity());
-    System.out.println(request.getStatus());
-
-    request.setStatus("Approved");
-
-    System.out.println(request.getStatus());
-    System.out.println(request.getRequestData());
-}
 }
 
