@@ -4,10 +4,21 @@
  */
 package model;
 
-/**
- *
- * @author Owner
- */
-public class Admin {
+public class Admin extends User {
     
+    public Admin(String userID, String name,
+                 String email, String password){
+        
+        super(userID, name, email, password);
+    }
+    
+    @Override
+    public String getRole(){
+        return "Admin";
+    }
+    
+    @Override
+    public void displayUserInfo(){
+        super.displayUserInfo();
+    }
 }
