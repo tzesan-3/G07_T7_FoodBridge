@@ -4,10 +4,21 @@
  */
 package model;
 
-/**
- *
- * @author Owner
- */
-public class Recipient {
+public class Recipient extends User {
     
+    public Recipient( String userID, String name, 
+                      String email, String password){
+        
+        super(userID, name, email, password);
+    }
+    
+    @Override
+    public String getRole(){
+        return "Recipient";
+    }
+    
+    @Override
+    public void displayUserInfo(){
+        super.displayUserInfo();
+    }
 }
