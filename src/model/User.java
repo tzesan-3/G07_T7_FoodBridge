@@ -10,7 +10,8 @@ public abstract class User {
     protected String email;
     protected String password;
     
-    public User(String userID,String name,String email,String Password){
+    public User(String userID,String name,
+                String email,String password){
         this.userID = userID;
         this.name = name;
         this.email = email;
