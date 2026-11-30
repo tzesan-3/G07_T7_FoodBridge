@@ -4,10 +4,16 @@
  */
 package main;
 
-/**
- *
- * @author Owner
- */
+import gui.LoginFrame;
+import service.UserManager;
+
 public class Main {
-    
+    public static void main(String[] args) {
+        
+        //Create UserManager object
+        UserManager userManager = new UserManager();
+        
+        //Open LoginFrame
+        new LoginFrame(userManager);
+    }
 }
