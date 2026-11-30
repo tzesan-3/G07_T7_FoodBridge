@@ -6,12 +6,15 @@ package main;
 
 import gui.LoginFrame;
 import service.UserManager;
+import service.FileManager;
 
 public class Main {
     public static void main(String[] args) {
         
         //Create UserManager object
         UserManager userManager = new UserManager();
+        
+        FileManager.loadUsers(userManager);
         
         //Open LoginFrame
         new LoginFrame(userManager);

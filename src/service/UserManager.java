@@ -7,6 +7,7 @@ package service;
 import model.User;
 import model.Donor;
 import model.Recipient;
+import service.FileManager;
 
 public class UserManager {
 
@@ -88,6 +89,8 @@ public class UserManager {
         // Store user in array
         users[userCount] = newUser;
         userCount++;
+        
+        FileManager.saveUser(newUser);
 
         System.out.println("Registration successful!");
         return true;
