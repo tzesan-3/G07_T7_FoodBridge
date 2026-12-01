@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.Scanner;
+import exception.InvalidRequestException;
 // import fooddonation class
 // import custom exception class when exception handling is completed
 
@@ -22,23 +23,21 @@ public class RequestManager {
     private String fileName = "requests.txt";// text file to store record
 
     //add food request, validate also
-     public void addRequest(String req, String rcpt, String donation, int qty) {
+    public void addRequest(String req, String rcpt,String donation, int qty) throws InvalidRequestException {
 
         if (req.isEmpty() || rcpt.isEmpty() || donation.isEmpty()) {
 
-            System.out.println("ID cannot be empty.");
+            throw new InvalidRequestException("ID cannot be empty.");
 
         } else if (qty <= 0) {
-
-            System.out.println("Quantity must be greater than zero.");
-
+            throw new InvalidRequestException("Quantity must be greater than zero.");
         } else if (searchRequest(req) != -1) {
 
-            System.out.println("Request ID already exists.");
+            throw new InvalidRequestException("Request ID already exists.");
 
         } else if (count >= requests.length) {
 
-            System.out.println("Request storage is full.");
+            throw new InvalidRequestException("Request storage is full.");
 
         } else {
 
@@ -109,15 +108,15 @@ public class RequestManager {
     return id;
 }
     // approve request
-    public void approveRequest(String req) {
+    public void approveRequest(String req) throws InvalidRequestException {
 
     int index = searchRequest(req);
 
     if (index == -1) {
-        System.out.println("Request not found.");
+        throw new InvalidRequestException("Request not found.");
 
     } else if (!requests[index].getStatus().equals("Pending")) {
-        System.out.println("Request has already been processed.");
+        throw new InvalidRequestException("Request has already been processed.");
 
     } else {
         requests[index].setStatus("Approved");
@@ -125,22 +124,22 @@ public class RequestManager {
     }
 }
     //reject request
-    public void rejectRequest(String req) {
+   public void rejectRequest(String req) throws InvalidRequestException {
 
     int index = searchRequest(req);
 
     if (index == -1) {
-        System.out.println("Request not found.");
+        throw new InvalidRequestException("Request not found.");
 
     } else if (!requests[index].getStatus().equals("Pending")) {
-        System.out.println("Request has already been processed.");
+        throw new InvalidRequestException("Request has already been processed.");
 
     } else {
         requests[index].setStatus("Rejected");
         System.out.println("Request rejected successfully.");
     }
 }
-    //save request into the txt file
+//save request into the txt file
      public void saveRequests() {
 
         try {
@@ -220,13 +219,12 @@ public class RequestManager {
     }
 }
      //add request with an automatically generated request id
-      public void addRequest(String rcpt, String donation, int qty) {
+      public void addRequest(String rcpt, String donation,int qty) throws InvalidRequestException {
 
-        String req = generateRequestId();
+    String req = generateRequestId();
 
-        addRequest(req, rcpt, donation, qty);
-
-    }
+    addRequest(req, rcpt, donation, qty);
+}
       //display request
       public void displayRecipientRequests(String rcpt) {
 
