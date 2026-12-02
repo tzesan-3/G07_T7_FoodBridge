@@ -1,13 +1,120 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package model;
 
-/**
- *
- * @author Owner
- */
+
 public class FoodDonation {
     
+    private String donationID;      
+    private String donorID;         
+    private String foodName;        
+    private String category;        
+    private int quantity;           
+    private int remainingQuantity; 
+    private String expiryDate;      
+    private String location;        
+    private String status;          // AVAILABLE, RESERVED, COMPLETED
+
+    public FoodDonation(String donationID, String donorID, String foodName,
+                        String category, int quantity, String expiryDate,
+                        String location) 
+    {
+        this.donationID = donationID;
+        this.donorID = donorID;
+        this.foodName = foodName;
+        this.category = category;
+        this.quantity = quantity;
+        this.remainingQuantity = quantity;  
+        this.expiryDate = expiryDate;
+        this.location = location;
+        this.status = "AVAILABLE";
+    }
+
+    public String getDonationID(){ 
+        return donationID; 
+    }
+    public String getDonorID(){
+        return donorID;
+    } 
+    public String getFoodName(){ 
+        return foodName; 
+    }
+    public String getCategory(){ 
+        return category; 
+    }
+    public int getQuantity(){ 
+        return quantity; 
+    }
+    public int getRemainingQuantity(){ 
+        return remainingQuantity; 
+    }
+    public String getExpiryDate(){ 
+        return expiryDate; 
+    }
+    public String getLocation(){ 
+        return location; 
+    }
+    public String getStatus(){ 
+        return status; 
+    }
+
+    // ---------- Setters (for editing a listing) ----------
+    public void setFoodName(String foodName){ 
+        this.foodName = foodName; 
+    }
+    public void setCategory(String category){ 
+        this.category = category; 
+    }
+    public void setExpiryDate(String expiryDate) { 
+        this.expiryDate = expiryDate; 
+    }
+    public void setLocation(String location){ 
+        this.location = location; 
+    }
+
+    public void setRemainingQuantity(int remainingQuantity) {
+        this.remainingQuantity = remainingQuantity;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+
+    public boolean reduceQuantity(int amountRequested) {
+        if (amountRequested > 0 && amountRequested <= remainingQuantity) {
+            remainingQuantity = remainingQuantity - amountRequested;
+
+            if (remainingQuantity == 0) {
+                status = "COMPLETED";
+            } else {
+                status = "RESERVED";
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // Restore quantity if a request is cancelled or rejected
+    public void restoreQuantity(int amountReturned) {
+        remainingQuantity = remainingQuantity + amountReturned;
+        if (remainingQuantity == quantity) {
+            status = "AVAILABLE";
+        }
+        else{
+            status = "RESERVED";
+        }
+    }
+
+    public String toFileString() {
+        return donationID + "," + donorID + "," + foodName + "," + category + ","
+                + quantity + "," + remainingQuantity + "," + expiryDate + ","
+                + location + "," + status;
+    }
+
+    @Override
+    public String toString() {
+        return donationID + " | " + foodName + " (" + category + ") | Qty: "
+                + remainingQuantity + "/" + quantity + " | Expiry: " + expiryDate
+                + " | " + location + " | " + status;
+    }
 }
+
