@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package gui;
 
 import javax.swing.*;
@@ -9,6 +5,8 @@ import java.awt.*;
 
 import model.User;
 import service.UserManager;
+import model.Donor;
+import service.DonationManager;
 
 public class LoginFrame extends JFrame {
     
@@ -16,11 +14,13 @@ public class LoginFrame extends JFrame {
     private JPasswordField passwordField;
 
     private UserManager userManager;
-
-    public LoginFrame(UserManager userManager) {
+    private DonationManager donationManager;   
+    
+    public LoginFrame(UserManager userManager, DonationManager donationManager) {
 
         this.userManager = userManager;
-
+        this.donationManager = donationManager;
+        
         // Window settings
         setTitle("FoodBridge - Login");
         setSize(400, 300);
@@ -106,9 +106,8 @@ public class LoginFrame extends JFrame {
             // Role detection
             if (role.equalsIgnoreCase("Donor")) {
 
-                JOptionPane.showMessageDialog(
-                    this, "Donor login successful!"
-                );
+                new DonorFrame((Donor) loggedInUser, donationManager);
+                dispose();
 
             } else if (role.equalsIgnoreCase("Recipient")) {
 
