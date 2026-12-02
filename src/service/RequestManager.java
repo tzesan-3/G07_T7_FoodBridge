@@ -10,6 +10,8 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.Scanner;
 import exception.InvalidRequestException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 // import fooddonation class
 // import custom exception class when exception handling is completed
 
@@ -20,17 +22,24 @@ import exception.InvalidRequestException;
 public class RequestManager {
     private DonationRequest[] requests = new DonationRequest[1000];
     private int count = 0;//to track request
-    private String fileName = "requests.txt";// text file to store record
+    private String fileName = "test_final_requests.txt";// text file to store record
     private boolean safeToSave = false;// Prevent saving if loading is unsuccessful
+    
+    private boolean isInvalidId(String id) {
 
+    return id.contains(",")
+            || id.contains("\n")
+            || id.contains("\r")
+            || !id.equals(id.trim());
+}
     //add food request, validate also
     public void addRequest(String req, String rcpt,String donation, int qty) throws InvalidRequestException {
 
-        if (req.isEmpty() || rcpt.isEmpty() || donation.isEmpty()) {
-
+        if (req == null || rcpt == null || donation == null|| req.trim().isEmpty()|| rcpt.trim().isEmpty()|| donation.trim().isEmpty()) {
             throw new InvalidRequestException("ID cannot be empty.");
-
-        } else if (qty <= 0) {
+        } else if (isInvalidId(req)|| isInvalidId(rcpt)|| isInvalidId(donation)) {
+            throw new InvalidRequestException("ID contains invalid characters.");
+        }else if (qty <= 0) {
             throw new InvalidRequestException("Quantity must be greater than zero.");
         } else if (searchRequest(req) != -1) {
 
@@ -146,18 +155,26 @@ public class RequestManager {
            System.out.println("Saving blocked due to unsuccessful loading.");
            return;
         }
+        
+        File tempFile = new File(fileName + ".tmp");
+        
         try {
 
-            FileWriter writer = new FileWriter(fileName);
-
+            FileWriter writer = new FileWriter(tempFile);
+            try{
             for (int i = 0; i < count; i++) {
 
                 writer.write(requests[i].getRequestData() + "\n");
 
             }
+            }finally {
 
             writer.close();
-
+            }
+            Files.move(tempFile.toPath(),
+                new File(fileName).toPath(),
+                StandardCopyOption.REPLACE_EXISTING);
+            
             System.out.println("Requests saved successfully.");
 
         } catch (IOException e) {
@@ -166,10 +183,10 @@ public class RequestManager {
 
         }
     }
-     //load request into the txt file
-     // Load requests from the txt file
+// Load requests from the txt file
 public void loadRequests() {
-
+    safeToSave = false;
+    count = 0;
     File file = new File(fileName);
 
     if (!file.exists()) {
@@ -195,14 +212,17 @@ public void loadRequests() {
 
                 try {
 
-                    if (data[0].isEmpty() || data[1].isEmpty()
-                            || data[2].isEmpty()) {
-
+                    if (data[0].trim().isEmpty()|| data[1].trim().isEmpty()|| data[2].trim().isEmpty()) {
                         System.out.println("ID cannot be empty: " + line);
-
                         errorCount++;
-
                         continue;
+                    }
+
+
+                    if (isInvalidId(data[0])|| isInvalidId(data[1])|| isInvalidId(data[2])) {
+                    System.out.println("Invalid ID characters: " + line);
+                    errorCount++;
+                    continue;
                     }
 
                     if (searchRequest(data[0]) != -1) {
@@ -325,6 +345,73 @@ public void loadRequests() {
         System.out.println("No requests found for this recipient.");
 
     }
+}
+// get total number of requests
+public int getRequestCount() {
+    return count;
+}
+
+// get specific request
+public DonationRequest getRequest(String req) {
+
+    int index = searchRequest(req);
+
+    if (index == -1) {
+        return null;
+    } else {
+        return requests[index];
+    }
+}
+// count requests that it belongs to a specific recipient
+public int getRecipientRequestCount(String rcpt) {
+
+    int total = 0;
+
+    for (int i = 0; i < count; i++) {
+
+        if (requests[i].getRecipientId().equals(rcpt)) {
+
+            total++;
+        }
+    }
+
+    return total;
+}
+// get request that belongs to a specific recipient
+public DonationRequest[] getRecipientRequests(String rcpt) {
+
+    int total = getRecipientRequestCount(rcpt);
+
+    DonationRequest[] result = new DonationRequest[total];
+
+    int index = 0;
+
+    for (int i = 0; i < count; i++) {
+
+        if (requests[i].getRecipientId().equals(rcpt)) {
+
+            result[index] = requests[i];
+
+            index++;
+        }
+    }
+
+    return result;
+}
+// Count requests by status
+public int countRequestsByStatus(String status) {
+
+    int total = 0;
+
+    for (int i = 0; i < count; i++) {
+
+        if (requests[i].getStatus().equals(status)) {
+
+            total++;
+        }
+    }
+
+    return total;
 }
 }
       ///what we still need?:
