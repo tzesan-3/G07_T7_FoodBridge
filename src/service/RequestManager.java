@@ -21,6 +21,7 @@ public class RequestManager {
     private DonationRequest[] requests = new DonationRequest[1000];
     private int count = 0;//to track request
     private String fileName = "requests.txt";// text file to store record
+    private boolean safeToSave = false;// Prevent saving if loading is unsuccessful
 
     //add food request, validate also
     public void addRequest(String req, String rcpt,String donation, int qty) throws InvalidRequestException {
@@ -141,7 +142,10 @@ public class RequestManager {
 }
 //save request into the txt file
      public void saveRequests() {
-
+        if (!safeToSave) {
+           System.out.println("Saving blocked due to unsuccessful loading.");
+           return;
+        }
         try {
 
             FileWriter writer = new FileWriter(fileName);
@@ -163,12 +167,14 @@ public class RequestManager {
         }
     }
      //load request into the txt file
-     public void loadRequests() {
+     // Load requests from the txt file
+public void loadRequests() {
 
     File file = new File(fileName);
 
     if (!file.exists()) {
         System.out.println("No saved requests found.");
+        safeToSave = true;
         return;
     }
 
@@ -177,22 +183,63 @@ public class RequestManager {
         Scanner reader = new Scanner(file);
 
         count = 0;
+        int errorCount = 0;
 
         while (reader.hasNextLine() && count < requests.length) {
 
             String line = reader.nextLine();
 
-            String[] data = line.split(",");
+            String[] data = line.split(",", -1);
 
             if (data.length == 5) {
 
                 try {
 
+                    if (data[0].isEmpty() || data[1].isEmpty()
+                            || data[2].isEmpty()) {
+
+                        System.out.println("ID cannot be empty: " + line);
+
+                        errorCount++;
+
+                        continue;
+                    }
+
+                    if (searchRequest(data[0]) != -1) {
+
+                        System.out.println("Duplicate Request ID: " + data[0]);
+
+                        errorCount++;
+
+                        continue;
+                    }
+
                     int qty = Integer.parseInt(data[3]);
+                    
+                    if (qty <= 0) {
+
+                        System.out.println("Invalid quantity: " + line);
+
+                        errorCount++;
+
+                        continue;
+                    }
+                    
+                    if (!data[4].equals("Pending")
+                            && !data[4].equals("Approved")
+                            && !data[4].equals("Rejected")) {
+
+                        System.out.println("Invalid request status: " + line);
+
+                        errorCount++;
+
+                        continue;
+                    }
 
                     DonationRequest request = new DonationRequest();
 
-                    request.createRequest(data[0], data[2], data[1], qty);
+                    request.createRequest(
+                            data[0], data[2], data[1], qty);
 
                     request.setStatus(data[4]);
 
@@ -202,20 +249,47 @@ public class RequestManager {
 
                 } catch (NumberFormatException e) {
 
-                    System.out.println("Invalid quantity in saved request.");
+                    System.out.println("Invalid quantity format: " + line);
 
+                    errorCount++;
                 }
+
+            } else {
+
+                System.out.println("Invalid record format: " + line);
+
+                errorCount++;
             }
+        }
+
+        if (reader.hasNextLine()) {
+
+            System.out.println("Request storage capacity exceeded.");
+
+            errorCount++;
+        }
+        
+        if (reader.ioException() != null) {
+        System.out.println("Error reading request file.");
         }
 
         reader.close();
 
-        System.out.println("Requests loaded successfully.");
+        System.out.println("Total requests loaded: " + count);
+        System.out.println("Total loading errors: " + errorCount);
+
+        if (errorCount == 0) {
+            safeToSave = true;
+            System.out.println("Requests loaded successfully.");
+
+        } else {
+
+            System.out.println("Warning: Some records could not be loaded.");
+        }
 
     } catch (FileNotFoundException e) {
 
         System.out.println("Error loading requests.");
-
     }
 }
      //add request with an automatically generated request id
@@ -256,6 +330,4 @@ public class RequestManager {
       ///what we still need?:
       ///1.food avaibility validation= need to wait for food donation
       ///2.donation quantity deduction after approval = wait for the food donation
-      ///3.implement custom exception handling
-      ///4.automatic saving and file manager integration
-      ///5.GUI integration with RecipientFrame and authorized approval screen
+      ///3.GUI integration with RecipientFrame and authorized approval screen
