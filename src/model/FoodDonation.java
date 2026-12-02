@@ -103,11 +103,11 @@ public class FoodDonation {
             status = "RESERVED";
         }
     }
-
+    
     public String toFileString() {
-        return donationID + "," + donorID + "," + foodName + "," + category + ","
-                + quantity + "," + remainingQuantity + "," + expiryDate + ","
-                + location + "," + status;
+        return donationID + "|" + donorID + "|" + foodName + "|" + category + "|"
+                + quantity + "|" + remainingQuantity + "|" + expiryDate + "|"
+                + location + "|" + status;
     }
 
     @Override
