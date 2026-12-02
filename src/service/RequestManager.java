@@ -82,7 +82,7 @@ public class RequestManager {
             request.createRequest(req, rcpt, donation, qty);
             requests[count] = request;
             count++;
-            System.out.println("Request submitted successfully.");
+            System.out.println("Request added to memory.");
         }
     }
 
@@ -289,6 +289,7 @@ public class RequestManager {
             requests[count] = null;
             throw new InvalidRequestException("Unable to save request.");
         }
+        System.out.println("Request submitted successfully.");
     }
     
     //display request
@@ -363,7 +364,4 @@ public class RequestManager {
         return total;
     }
 }
-      ///what we still need?:
-      ///1.food avaibility validation= need to wait for food donation
-      ///2.donation quantity deduction after approval = wait for the food donation
-      ///3.GUI integration with RecipientFrame and authorized approval screen
+      
