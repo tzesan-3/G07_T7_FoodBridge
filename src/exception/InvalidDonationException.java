@@ -1,13 +1,8 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package exception;
 
-/**
- *
- * @author Owner
- */
-public class InvalidDonationException {
-    
+public class InvalidDonationException extends Exception {
+
+    public InvalidDonationException(String message) {
+        super(message);
+    }
 }
