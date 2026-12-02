@@ -4,6 +4,7 @@
  */
 package service;
 import model.DonationRequest;
+import model.FoodDonation;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.File;
@@ -12,29 +13,59 @@ import java.util.Scanner;
 import exception.InvalidRequestException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-// import fooddonation class
-// import custom exception class when exception handling is completed
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
-/**
- *
- * @author Owner
- */
 public class RequestManager {
     private DonationRequest[] requests = new DonationRequest[1000];
     private int count = 0;//to track request
-    private String fileName = "test_final_requests.txt";// text file to store record
+    private String fileName = "requests.txt";// text file to store record
     private boolean safeToSave = false;// Prevent saving if loading is unsuccessful
+    private DonationManager donationManager;
+    
+    public void setDonationManager(DonationManager manager) {
+        donationManager = manager;
+    }
     
     private boolean isInvalidId(String id) {
-
-    return id.contains(",")
+        return id.contains(",")
             || id.contains("\n")
             || id.contains("\r")
             || !id.equals(id.trim());
-}
+    }
+    
+    private FoodDonation validateDonation(String donation, int qty)
+        throws InvalidRequestException {
+        if (donationManager == null) {
+        throw new InvalidRequestException("DonationManager is not connected.");
+        }
+        FoodDonation food = donationManager.findDonationByID(donation);
+        if (food == null) {
+        throw new InvalidRequestException("Donation not found.");
+        }
+        if (!"AVAILABLE".equals(food.getStatus())&& !"RESERVED".equals(food.getStatus())) {
+        throw new InvalidRequestException("Donation is no longer available.");
+        }
+        if (qty > food.getRemainingQuantity()) {
+        throw new InvalidRequestException("Requested quantity exceeds available quantity.");
+        }
+        if (food.getExpiryDate() == null) {
+        throw new InvalidRequestException("Donation expiry date is missing.");
+        }
+        try {
+            LocalDate expiry = LocalDate.parse(food.getExpiryDate());
+            LocalDate today = LocalDate.now();
+            if (expiry.isBefore(today)) {
+            throw new InvalidRequestException("Donation has expired.");
+            }   
+        }catch (DateTimeParseException e) {
+        throw new InvalidRequestException("Invalid donation expiry date.");
+        }
+    return food;
+    }
+    
     //add food request, validate also
     public void addRequest(String req, String rcpt,String donation, int qty) throws InvalidRequestException {
-
         if (req == null || rcpt == null || donation == null|| req.trim().isEmpty()|| rcpt.trim().isEmpty()|| donation.trim().isEmpty()) {
             throw new InvalidRequestException("ID cannot be empty.");
         } else if (isInvalidId(req)|| isInvalidId(rcpt)|| isInvalidId(donation)) {
@@ -42,46 +73,31 @@ public class RequestManager {
         }else if (qty <= 0) {
             throw new InvalidRequestException("Quantity must be greater than zero.");
         } else if (searchRequest(req) != -1) {
-
             throw new InvalidRequestException("Request ID already exists.");
-
         } else if (count >= requests.length) {
-
             throw new InvalidRequestException("Request storage is full.");
-
         } else {
-
+            validateDonation(donation, qty);
             DonationRequest request = new DonationRequest();
-
             request.createRequest(req, rcpt, donation, qty);
-
             requests[count] = request;
-
             count++;
-
             System.out.println("Request submitted successfully.");
-
         }
     }
 
     //Display all food requests
     public void displayRequests() {
-
         if (count == 0) {
-
             System.out.println("No requests found.");
-
         } else {
-
             for (int i = 0; i < count; i++) {
-
                 System.out.println("Request ID: " + requests[i].getRequestId());
                 System.out.println("Recipient ID: " + requests[i].getRecipientId());
                 System.out.println("Donation ID: " + requests[i].getDonationId());
                 System.out.println("Quantity: " + requests[i].getQuantity());
                 System.out.println("Status: " + requests[i].getStatus());
                 System.out.println("--------------------");
-
             }
         }
     }
@@ -100,7 +116,7 @@ public class RequestManager {
 
         return -1;
     }
-    //generate a unique address ( put after the load request??)
+    //generate a unique address 
     public String generateRequestId() {
 
     int number = 1;
@@ -198,8 +214,6 @@ public void loadRequests() {
     try {
 
         Scanner reader = new Scanner(file);
-
-        count = 0;
         int errorCount = 0;
 
         while (reader.hasNextLine() && count < requests.length) {
@@ -291,6 +305,7 @@ public void loadRequests() {
         
         if (reader.ioException() != null) {
         System.out.println("Error reading request file.");
+        errorCount++;
         }
 
         reader.close();
