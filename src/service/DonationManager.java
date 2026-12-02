@@ -1,13 +1,195 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package service;
 
-/**
- *
- * @author Owner
- */
+import java.io.*;
+import model.FoodDonation;
+import exception.InvalidDonationException;
+
 public class DonationManager {
+
+    private FoodDonation[] donations;
+    private int donationCount;
+
+    public DonationManager() {
+        donations = new FoodDonation[100];
+        donationCount = 0;
+    }
+
+    public String generateDonationID() {
+        int nextID = donationCount + 1;
+        return String.format("D%03d", nextID);
+    }
+
+    public FoodDonation addDonation(String donorID, String foodName,
+                                    String category, int quantity,
+                                    String expiryDate, String location)
+            throws InvalidDonationException {
+
+        // --- Validation: food name ---
+        if (foodName == null || foodName.isBlank()) {
+            throw new InvalidDonationException("Food name cannot be empty.");
+        }
+
+        // --- Validation: category ---
+        if (category == null || category.isBlank()) {
+            throw new InvalidDonationException("Please select a food category.");
+        }
+
+        // --- Validation: quantity ---
+        if (quantity <= 0) {
+            throw new InvalidDonationException("Quantity must be greater than 0.");
+        }
+
+        // --- Validation: expiry date ---
+        if (expiryDate == null || expiryDate.isBlank()) {
+            throw new InvalidDonationException("Expiry date cannot be empty.");
+        }
+        if (!expiryDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            throw new InvalidDonationException(
+                "Expiry date must be in format yyyy-mm-dd, e.g. 2026-12-10.");
+        }
+
+        // --- Validation: collection location ---
+        if (location == null || location.isBlank()) {
+            throw new InvalidDonationException(
+                "Collection location cannot be empty.");
+        }
+
+        
+        
+        // --- Validation: food name must not contain commas ---
+        if (foodName.contains(",")) {
+            throw new InvalidDonationException(
+                "Please list one food per donation. Create separate donations for each food.");
+        }
+
+        // --- Check array capacity ---
+        if (donationCount >= donations.length) {
+            throw new InvalidDonationException(
+                "Donation limit reached. Cannot add more donations.");
+        }
+
+        // --- Create and store the donation ---
+        String donationID = generateDonationID();
+
+        FoodDonation donation = new FoodDonation(
+                donationID, donorID, foodName, category,
+                quantity, expiryDate, location
+        );
+
+        donations[donationCount] = donation;
+        donationCount++;
+
+        saveDonations();
+
+        return donation;
+    }
+
+    public FoodDonation[] getDonationsByDonor(String donorID) {
+
+        int matchCount = 0;
+
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i].getDonorID().equals(donorID)) {
+                matchCount++;
+            }
+        }
+
+        FoodDonation[] result = new FoodDonation[matchCount];
+        int index = 0;
+
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i].getDonorID().equals(donorID)) {
+                result[index] = donations[i];
+                index++;
+            }
+        }
+
+        return result;
+    }
+
+    public FoodDonation findDonationByID(String donationID) {
+
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i].getDonationID().equals(donationID)) {
+                return donations[i];
+            }
+        }
+
+        return null;
+    }
+
+    public boolean removeDonation(String donationID) {
+
+        for (int i = 0; i < donationCount; i++) {
+
+            if (donations[i].getDonationID().equals(donationID)) {
+
+                for (int j = i; j < donationCount - 1; j++) {
+                    donations[j] = donations[j + 1];
+                }
+
+                donations[donationCount - 1] = null;
+                donationCount--;
+
+                saveDonations();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void saveDonations() {
+
+        try (BufferedWriter writer = new BufferedWriter(
+                new FileWriter("data/donations.txt"))) {
+
+            for (int i = 0; i < donationCount; i++) {
+                writer.write(donations[i].toFileString());
+                writer.newLine();
+            }
+
+        } catch (IOException e) {
+            System.out.println("Error saving donations: " + e.getMessage());
+        }
+    }
+
+    // Load donations from donations.txt when the program starts
+    public void loadDonations() {
+
+        File file = new File("data/donations.txt");
+
+        if (!file.exists()) {
+            return;
+        }
+
+        try (BufferedReader reader = new BufferedReader(
+                new FileReader(file))) {
+
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+
+                String[] data = line.split("\\|", -1);
+
+                if (data.length == 9) {
+
+                    FoodDonation donation = new FoodDonation(
+                            data[0], data[1], data[2], data[3],
+                            Integer.parseInt(data[4]), data[6], data[7]);
+
+                   
+                    donation.setRemainingQuantity(Integer.parseInt(data[5]));
+                    donation.setStatus(data[8]);
+
+                    donations[donationCount] = donation;
+                    donationCount++;
+                }
+            }
+
+        } catch (IOException e) {
+            System.out.println("Error loading donations: " + e.getMessage());
+        }
+    }
     
 }
