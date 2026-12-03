@@ -243,4 +243,13 @@ public class DonationManager {
         return true;
     }
     
+    // Get ALL donations (for admin dashboard and AI matching)
+    public FoodDonation[] getAllDonations() {
+        FoodDonation[] result = new FoodDonation[donationCount];
+        for (int i = 0; i < donationCount; i++) {
+            result[i] = donations[i];
+        }
+        return result;
+    }
+    
 }
