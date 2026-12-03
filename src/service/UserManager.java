@@ -154,4 +154,17 @@ public class UserManager {
         System.out.println("Invalid email or password.");
         return null;
     }
+    
+    //Get all registered users
+    public User[] getAllUsers(){
+        
+        User[] allUsers = new User[userCount];
+
+    for (int i = 0; i < userCount; i++) {
+        allUsers[i] = users[i];
+    }
+
+    return allUsers;
+    }
 }
+
