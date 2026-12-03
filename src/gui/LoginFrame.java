@@ -11,6 +11,7 @@ import service.UserManager;
 import service.DonationManager;
 import service.RequestManager;
 import service.DonationMatcher;
+import service.AdminManager;
 
 public class LoginFrame extends JFrame {
 
@@ -21,16 +22,19 @@ public class LoginFrame extends JFrame {
     private DonationManager donationManager;
     private RequestManager requestManager;
     private DonationMatcher matcher;
+    private AdminManager adminManager;
 
     public LoginFrame(UserManager userManager,
-                      DonationManager donationManager,
-                      RequestManager requestManager,
-                      DonationMatcher matcher) {
+                  AdminManager adminManager,
+                  DonationManager donationManager,
+                  RequestManager requestManager,
+                  DonationMatcher matcher) {
 
-        this.userManager = userManager;
-        this.donationManager = donationManager;
-        this.requestManager = requestManager;
-        this.matcher = matcher;
+    this.userManager = userManager;
+    this.adminManager = adminManager;
+    this.donationManager = donationManager;
+    this.requestManager = requestManager;
+    this.matcher = matcher;
 
         // Window settings
         setTitle("FoodBridge - Login");
@@ -87,76 +91,74 @@ public class LoginFrame extends JFrame {
     }
 
     // Login method
-    private void login() {
+    
+private void login() {
 
-        String email = emailField.getText().trim();
+    String email = emailField.getText().trim();
 
-        String password =
-            new String(passwordField.getPassword());
+    String password =
+        new String(passwordField.getPassword());
 
-        User loggedInUser =
-            userManager.loginUser(email, password);
+    // Admin login
+    Admin admin = adminManager.loginAdmin(email, password);
 
-        if (loggedInUser != null) {
+    if (admin != null) {
 
-            String role = loggedInUser.getRole();
+        JOptionPane.showMessageDialog(
+            this,
+            "Welcome, " + admin.getname() + "\nRole: Admin"
+        );
+
+        new AdminFrame(
+            admin,
+            userManager,
+            donationManager,
+            requestManager,
+            matcher
+        );
+
+        dispose();
+        return;
+    }
+
+    // Normal Donor and Recipient login
+    User loggedInUser =
+        userManager.loginUser(email, password);
+
+    if (loggedInUser != null) {
+
+        String role = loggedInUser.getRole();
+
+        JOptionPane.showMessageDialog(
+            this,
+            "Welcome, " + loggedInUser.getname()
+            + "\nRole: " + role
+        );
+
+        if (role.equalsIgnoreCase("Donor")) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "Welcome, " + loggedInUser.getname()
-                + "\nRole: " + role
+                this, "Donor login successful!"
             );
 
-            // Donor login
-            if (role.equalsIgnoreCase("Donor")) {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Donor login successful!"
-                );
-
-            // Recipient login
-            } else if (role.equalsIgnoreCase("Recipient")) {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Recipient login successful!"
-                );
-
-            // Admin login
-            } else if (role.equalsIgnoreCase("Admin")) {
-
-                if (!(loggedInUser instanceof Admin)) {
-                    JOptionPane.showMessageDialog(
-                        this,
-                        "Invalid admin account configuration."
-                    );
-                    return;
-                }
-
-                Admin admin = (Admin) loggedInUser;
-
-                new AdminFrame(
-                    admin,
-                    userManager,
-                    donationManager,
-                    requestManager,
-                    matcher
-                );
-
-                dispose();
-            }
-
-        } else {
+        } else if (role.equalsIgnoreCase("Recipient")) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "Invalid email or password.",
-                "Login Failed",
-                JOptionPane.ERROR_MESSAGE
+                this, "Recipient login successful!"
             );
         }
+
+    } else {
+
+        JOptionPane.showMessageDialog(
+            this,
+            "Invalid email or password.",
+            "Login Failed",
+            JOptionPane.ERROR_MESSAGE
+        );
     }
+}
+
 
     // Registration method
     private void register() {
