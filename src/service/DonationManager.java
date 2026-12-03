@@ -3,6 +3,7 @@ package service;
 import java.io.*;
 import model.FoodDonation;
 import exception.InvalidDonationException;
+import java.time.LocalDate;
 
 public class DonationManager {
 
@@ -190,6 +191,56 @@ public class DonationManager {
         } catch (IOException e) {
             System.out.println("Error loading donations: " + e.getMessage());
         }
+    }
+    
+    // Get all donations that recipients can still request: remaining > 0, status AVAILABLE or RESERVED, not expired
+    public FoodDonation[] getAvailableDonations() {
+
+        LocalDate today = LocalDate.now();
+
+        int matchCount = 0;
+
+        for (int i = 0; i < donationCount; i++) {
+            if (isAvailableForRequest(donations[i], today)) {
+                matchCount++;
+            }
+        }
+
+        FoodDonation[] result = new FoodDonation[matchCount];
+        int index = 0;
+
+        for (int i = 0; i < donationCount; i++) {
+            if (isAvailableForRequest(donations[i], today)) {
+                result[index] = donations[i];
+                index++;
+            }
+        }
+
+        return result;
+    }
+
+    // Check whether one donation is still requestable
+    private boolean isAvailableForRequest(FoodDonation donation, LocalDate today) {
+
+        if (donation.getRemainingQuantity() <= 0) {
+            return false;
+        }
+
+        String status = donation.getStatus();
+        if (!status.equals("AVAILABLE") && !status.equals("RESERVED")) {
+            return false;
+        }
+        
+        try {
+            LocalDate expiry = LocalDate.parse(donation.getExpiryDate());
+            if (expiry.isBefore(today)) {
+                return false;
+            }
+        } catch (Exception e) {
+            return false;   
+        }
+
+        return true;
     }
     
 }
