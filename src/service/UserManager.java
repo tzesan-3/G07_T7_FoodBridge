@@ -7,7 +7,6 @@ package service;
 import model.User;
 import model.Donor;
 import model.Recipient;
-import service.FileManager;
 
 public class UserManager {
 
@@ -37,7 +36,6 @@ public class UserManager {
                                 String email, String password,
                                 String role, String donorType) {
 
-        // Check required fields
         if (userID == null || userID.isBlank()
                 || name == null || name.isBlank()
                 || email == null || email.isBlank()
@@ -48,13 +46,11 @@ public class UserManager {
             return false;
         }
 
-        // Check duplicate email
         if (isEmailRegistered(email)) {
             System.out.println("Email is already registered.");
             return false;
         }
 
-        // Check array capacity
         if (userCount >= users.length) {
             System.out.println("Registration is unavailable. User limit reached.");
             return false;
@@ -62,10 +58,8 @@ public class UserManager {
 
         User newUser;
 
-        // Create user based on selected role
         if (role.equalsIgnoreCase("Donor")) {
 
-            // Validate donor type
             if (donorType == null
                     || (!donorType.equalsIgnoreCase("Individual")
                     && !donorType.equalsIgnoreCase("Organisation"))) {
@@ -86,20 +80,62 @@ public class UserManager {
             return false;
         }
 
-        // Store user in array
         users[userCount] = newUser;
         userCount++;
-        
+
+        // Save newly registered user
         FileManager.saveUser(newUser);
 
         System.out.println("Registration successful!");
         return true;
     }
 
+    // Add user loaded from users.txt
+    public boolean addUserFromFile(String userID, String name,
+                                   String email, String password,
+                                   String role, String donorType) {
+
+        if (userID == null || userID.isBlank()
+                || name == null || name.isBlank()
+                || email == null || email.isBlank()
+                || password == null || password.isBlank()
+                || role == null || role.isBlank()) {
+            return false;
+        }
+
+        if (isEmailRegistered(email) || userCount >= users.length) {
+            return false;
+        }
+
+        User newUser;
+
+        if (role.equalsIgnoreCase("Donor")) {
+
+            if (!"Individual".equalsIgnoreCase(donorType)
+                    && !"Organisation".equalsIgnoreCase(donorType)) {
+                return false;
+            }
+
+            newUser = new Donor(userID, name, email, password, donorType);
+
+        } else if (role.equalsIgnoreCase("Recipient")) {
+
+            newUser = new Recipient(userID, name, email, password);
+
+        } else {
+            return false;
+        }
+
+        users[userCount] = newUser;
+        userCount++;
+
+        // Do not save again because user is already in the file
+        return true;
+    }
+
     // Login user
     public User loginUser(String email, String password) {
 
-        // Check empty login details
         if (email == null || email.isBlank()
                 || password == null || password.isBlank()) {
 
@@ -107,7 +143,6 @@ public class UserManager {
             return null;
         }
 
-        // Check registered users
         for (int i = 0; i < userCount; i++) {
 
             if (users[i].getemail().equalsIgnoreCase(email)

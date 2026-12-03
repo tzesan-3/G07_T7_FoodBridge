@@ -7,13 +7,12 @@ package service;
 import java.io.*;
 import model.User;
 import model.Donor;
-import model.Recipient;
 
 public class FileManager {
-    
+
     private static final String USER_FILE = "data/users.txt";
-    
-    //Save user information into users.txt
+
+    // Save user information into users.txt
     public static void saveUser(User user) {
 
         try (BufferedWriter writer = new BufferedWriter(
@@ -26,11 +25,11 @@ public class FileManager {
             }
 
             writer.write(
-                user.getUserID() + ","
-                + user.getname() + ","
-                + user.getemail() + ","
-                + user.getpassword() + ","
-                + user.getRole() + ","
+                user.getUserID() + "|"
+                + user.getname() + "|"
+                + user.getemail() + "|"
+                + user.getpassword() + "|"
+                + user.getRole() + "|"
                 + donorType
             );
 
@@ -57,7 +56,7 @@ public class FileManager {
 
             while ((line = reader.readLine()) != null) {
 
-                String[] data = line.split(",", -1);
+                String[] data = line.split("\\|", -1);
 
                 if (data.length == 6) {
 
@@ -68,7 +67,7 @@ public class FileManager {
                     String role = data[4];
                     String donorType = data[5];
 
-                    userManager.registerUser(
+                    userManager.addUserFromFile(
                         userID, name, email,
                         password, role, donorType
                     );
@@ -80,5 +79,3 @@ public class FileManager {
         }
     }
 }
-
-
