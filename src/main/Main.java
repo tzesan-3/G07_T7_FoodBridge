@@ -2,11 +2,13 @@
 
 
 
+
 package main;
 
 import javax.swing.SwingUtilities;
 
 import service.UserManager;
+import service.AdminManager;
 import service.DonationManager;
 import service.RequestManager;
 import service.DonationMatcher;
@@ -20,33 +22,35 @@ public class Main {
 
         SwingUtilities.invokeLater(() -> {
 
+            // Create managers
             UserManager userManager = new UserManager();
+            AdminManager adminManager = new AdminManager();
             DonationManager donationManager = new DonationManager();
             RequestManager requestManager = new RequestManager();
 
-            // Load existing users
+            // Create default Admin account
+       
+            adminManager.createDefaultAdmin();
+
+            // Load existing data
             FileManager.loadUsers(userManager);
-
-            // Create default Admin if it does not exist
-            userManager.createDefaultAdmin();
-
-            // Load donations
             donationManager.loadDonations();
 
-            // Connect RequestManager
             requestManager.setDonationManager(donationManager);
             requestManager.loadRequests();
 
-            // Initialise matcher
+            // Create Donation Matcher
             DonationMatcher matcher = new DonationMatcher();
 
-            // Open login page
+            // Open Login Frame
             new LoginFrame(
                 userManager,
+                adminManager,
                 donationManager,
                 requestManager,
                 matcher
-            );
+            ).setVisible(true);
+
         });
     }
 }
