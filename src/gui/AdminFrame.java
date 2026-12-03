@@ -2,19 +2,6 @@ package gui;
 
 import javax.swing.*;
 import java.awt.*;
-import java.lang.reflect.Array;
-import java.lang.reflect.Method;
-
-import exception.MatchingException;
-import model.Admin;
-import model.FoodDonation;
-import model.DonationRequest;
-
-import service.UserManager;
-import service.DonationManager;
-import service.RequestManager;
-import service.DonationMatcher;
-import service.ReportFileStorage;
 
 public class AdminFrame extends JFrame {
 
@@ -23,7 +10,6 @@ public class AdminFrame extends JFrame {
     private final DonationManager donationManager;
     private final RequestManager requestManager;
     private final DonationMatcher matcher;
-    private final ReportFileStorage reportStorage;
 
     private JTextArea outputArea;
 
@@ -38,7 +24,6 @@ public class AdminFrame extends JFrame {
         this.donationManager = donationManager;
         this.requestManager = requestManager;
         this.matcher = matcher;
-        this.reportStorage = new ReportFileStorage();
 
         setTitle("FoodBridge - Admin Dashboard");
         setSize(980, 650);
@@ -61,7 +46,8 @@ public class AdminFrame extends JFrame {
         title.setForeground(Color.WHITE);
         title.setFont(new Font("Arial", Font.BOLD, 22));
 
-        JLabel welcome = new JLabel("Welcome, " + getAdminDisplayName());
+        String adminName = (admin != null && admin.getname() != null) ? admin.getname() : "Admin";
+        JLabel welcome = new JLabel("Welcome, " + adminName);
         welcome.setForeground(Color.WHITE);
         welcome.setFont(new Font("Arial", Font.PLAIN, 14));
 
@@ -102,7 +88,7 @@ public class AdminFrame extends JFrame {
 
         // Listeners
         dashboardButton.addActionListener(e -> showDashboard());
-        usersButton.addActionListener(e -> manageUsers());
+        usersButton.addActionListener(e -> showUsers());
         donationsButton.addActionListener(e -> manageDonations());
         requestsButton.addActionListener(e -> manageRequests());
         matchingButton.addActionListener(e -> showRecommendations());
@@ -112,23 +98,15 @@ public class AdminFrame extends JFrame {
         showDashboard();
     }
 
-    private String getAdminDisplayName() {
-        if (admin == null) {
-            return "Admin";
-        }
-        Object name = invokeFirstAvailable(admin, "getName", "getname", "getUsername", "getEmail");
-        return (name != null && !name.toString().trim().isEmpty()) ? name.toString() : "Admin";
-    }
-
     // 1. Dashboard & Basic Statistics
     private void showDashboard() {
         outputArea.setText("");
 
-        FoodDonation[] donations = getSafeDonations();
+        FoodDonation[] donations = (donationManager != null) ? donationManager.getAllDonations() : new FoodDonation[0];
         int totalDonations = donations.length;
         int availableCount = 0;
         int reservedCount = 0;
-        int otherDonationCount = 0;
+        int completedDonationCount = 0;
         int totalRemainingQty = 0;
 
         for (int i = 0; i < donations.length; i++) {
@@ -142,31 +120,32 @@ public class AdminFrame extends JFrame {
                 availableCount++;
             } else if ("RESERVED".equalsIgnoreCase(st)) {
                 reservedCount++;
-            } else {
-                otherDonationCount++;
+            } else if ("COMPLETED".equalsIgnoreCase(st)) {
+                completedDonationCount++;
             }
         }
 
         int totalRequests = (requestManager != null) ? requestManager.getRequestCount() : 0;
-        int pendingRequests = countRequestsSafe("Pending");
-        int approvedRequests = countRequestsSafe("Approved");
-        int completedRequests = countRequestsSafe("Completed");
-        int rejectedRequests = countRequestsSafe("Rejected");
+        int pendingRequests = (requestManager != null) ? requestManager.countRequestsByStatus("Pending") : 0;
+        int approvedRequests = (requestManager != null) ? requestManager.countRequestsByStatus("Approved") : 0;
+        int completedRequests = (requestManager != null) ? requestManager.countRequestsByStatus("Completed") : 0;
+        int rejectedRequests = (requestManager != null) ? requestManager.countRequestsByStatus("Rejected") : 0;
 
-        Object[] users = getUsersArray();
+        User[] users = (userManager != null) ? userManager.getAllUsers() : new User[0];
+        String adminName = (admin != null && admin.getname() != null) ? admin.getname() : "Admin";
 
         outputArea.append("========================================================\n");
         outputArea.append("                 FOODBRIDGE ADMIN DASHBOARD\n");
         outputArea.append("========================================================\n\n");
-        outputArea.append("Logged in as: " + getAdminDisplayName() + "\n\n");
+        outputArea.append("Welcome, " + adminName + "\n\n");
 
-        outputArea.append("SYSTEM OVERVIEW & STATISTICS\n");
+        outputArea.append("SYSTEM STATISTICS\n");
         outputArea.append("--------------------------------------------------------\n");
         outputArea.append("Registered Users:         " + users.length + "\n");
         outputArea.append("Total Donations:          " + totalDonations + "\n");
         outputArea.append("  - Available:            " + availableCount + "\n");
         outputArea.append("  - Reserved:             " + reservedCount + "\n");
-        outputArea.append("  - Other/Closed:         " + otherDonationCount + "\n");
+        outputArea.append("  - Completed:            " + completedDonationCount + "\n");
         outputArea.append("Total Remaining Quantity: " + totalRemainingQty + "\n\n");
 
         outputArea.append("REQUEST STATISTICS\n");
@@ -177,148 +156,33 @@ public class AdminFrame extends JFrame {
         outputArea.append("  - Completed:            " + completedRequests + "\n");
         outputArea.append("  - Rejected:             " + rejectedRequests + "\n\n");
 
-        outputArea.append("Use the sidebar to manage users, donations, requests,\n");
-        outputArea.append("run AI matching recommendations, or save/load reports.\n");
+        outputArea.append("Select a function from the sidebar.\n");
     }
 
-    private int countRequestsSafe(String status) {
-        if (requestManager == null) {
-            return 0;
-        }
-        try {
-            return requestManager.countRequestsByStatus(status);
-        } catch (Exception ex) {
-            return 0;
-        }
-    }
-
-    // 2. Manage Users
-    private void manageUsers() {
-        Object[] users = getUsersArray();
+    // 2. View Users
+    private void showUsers() {
+        User[] users = (userManager != null) ? userManager.getAllUsers() : new User[0];
         outputArea.setText("");
         outputArea.append("========================================================\n");
-        outputArea.append("                     MANAGE USERS\n");
+        outputArea.append("                   REGISTERED USERS (" + users.length + ")\n");
         outputArea.append("========================================================\n\n");
 
         if (users.length == 0) {
-            outputArea.append("No users retrieved from UserManager.\n");
-            outputArea.append("Ensure UserManager exposes a user array/getter such as getAllUsers().\n");
+            outputArea.append("No registered users found.\n");
             return;
         }
 
         for (int i = 0; i < users.length; i++) {
-            outputArea.append((i + 1) + ". " + formatUser(users[i]) + "\n");
+            User u = users[i];
+            if (u == null) {
+                continue;
+            }
+            outputArea.append((i + 1) + ". ID: " + u.getUserID()
+                    + " | Name: " + u.getname()
+                    + " | Email: " + u.getemail()
+                    + " | Role: " + u.getRole() + "\n");
             outputArea.append("--------------------------------------------------------\n");
         }
-
-        String[] options = {"View Only", "Update User Status"};
-        int choice = JOptionPane.showOptionDialog(
-                this,
-                "Select a user management action:",
-                "Manage Users",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.INFORMATION_MESSAGE,
-                null,
-                options,
-                options[0]
-        );
-
-        if (choice == 1) {
-            String targetId = JOptionPane.showInputDialog(this, "Enter User ID or Email to update status:");
-            if (targetId == null || targetId.trim().isEmpty()) {
-                return;
-            }
-            String newStatus = JOptionPane.showInputDialog(this, "Enter new status (e.g., ACTIVE, SUSPENDED):");
-            if (newStatus == null || newStatus.trim().isEmpty()) {
-                return;
-            }
-
-            if (updateUserStatus(targetId.trim(), newStatus.trim())) {
-                JOptionPane.showMessageDialog(this, "User status updated.");
-                manageUsers();
-            } else {
-                JOptionPane.showMessageDialog(this, "Could not update user status.");
-            }
-        }
-    }
-
-    private Object[] getUsersArray() {
-        if (userManager == null) {
-            return new Object[0];
-        }
-        Object raw = invokeFirstAvailable(userManager, "getAllUsers", "getUsers", "getUserList", "getRegisteredUsers");
-        if (raw == null) {
-            return new Object[0];
-        }
-        if (raw.getClass().isArray()) {
-            int len = Array.getLength(raw);
-            Object[] arr = new Object[len];
-            int count = 0;
-            for (int i = 0; i < len; i++) {
-                Object item = Array.get(raw, i);
-                if (item != null) {
-                    arr[count] = item;
-                    count++;
-                }
-            }
-            Object[] trimmed = new Object[count];
-            for (int i = 0; i < count; i++) {
-                trimmed[i] = arr[i];
-            }
-            return trimmed;
-        }
-        return new Object[0];
-    }
-
-    private String formatUser(Object u) {
-        if (u == null) {
-            return "null";
-        }
-        Object id = invokeFirstAvailable(u, "getUserId", "getId", "getID");
-        Object name = invokeFirstAvailable(u, "getName", "getname", "getFullName", "getUsername");
-        Object email = invokeFirstAvailable(u, "getEmail");
-        Object role = invokeFirstAvailable(u, "getRole", "getUserType");
-        Object status = invokeFirstAvailable(u, "getStatus", "isActive");
-
-        if (id != null || name != null || email != null) {
-            return "ID: " + (id != null ? id : "N/A")
-                    + " | Name: " + (name != null ? name : "N/A")
-                    + " | Email: " + (email != null ? email : "N/A")
-                    + " | Role: " + (role != null ? role : "N/A")
-                    + " | Status: " + (status != null ? status : "N/A");
-        }
-        return u.toString();
-    }
-
-    private boolean updateUserStatus(String identifier, String newStatus) {
-        if (userManager == null) {
-            return false;
-        }
-        try {
-            Method m = userManager.getClass().getMethod("updateUserStatus", String.class, String.class);
-            m.invoke(userManager, identifier, newStatus);
-            return true;
-        } catch (Exception ignored) {
-        }
-
-        Object[] users = getUsersArray();
-        for (int i = 0; i < users.length; i++) {
-            Object u = users[i];
-            if (u == null) continue;
-            Object id = invokeFirstAvailable(u, "getUserId", "getId", "getID");
-            Object email = invokeFirstAvailable(u, "getEmail");
-            boolean matches = (id != null && id.toString().equalsIgnoreCase(identifier))
-                    || (email != null && email.toString().equalsIgnoreCase(identifier));
-            if (matches) {
-                try {
-                    Method setter = u.getClass().getMethod("setStatus", String.class);
-                    setter.invoke(u, newStatus);
-                    return true;
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        return false;
     }
 
     // 3. Manage Donations
@@ -336,110 +200,79 @@ public class AdminFrame extends JFrame {
         );
 
         if (choice == 0) {
-            listAllDonations();
-        } else if (choice == 1) {
-            searchDonationById();
-        } else if (choice == 2) {
-            updateDonationStatus();
-        }
-    }
+            FoodDonation[] donations = (donationManager != null) ? donationManager.getAllDonations() : new FoodDonation[0];
+            outputArea.setText("");
+            outputArea.append("========================================================\n");
+            outputArea.append("                    ALL DONATIONS (" + donations.length + ")\n");
+            outputArea.append("========================================================\n\n");
 
-    private void listAllDonations() {
-        FoodDonation[] donations = getSafeDonations();
-        outputArea.setText("");
-        outputArea.append("========================================================\n");
-        outputArea.append("                    ALL DONATIONS (" + donations.length + ")\n");
-        outputArea.append("========================================================\n\n");
-
-        if (donations.length == 0) {
-            outputArea.append("No donations found.\n");
-            return;
-        }
-
-        for (int i = 0; i < donations.length; i++) {
-            FoodDonation d = donations[i];
-            if (d == null) continue;
-            outputArea.append("#" + (i + 1) + "\n");
-            outputArea.append(d.toString() + "\n");
-            outputArea.append("--------------------------------------------------------\n");
-        }
-    }
-
-    private void searchDonationById() {
-        String donationID = JOptionPane.showInputDialog(this, "Enter Donation ID:");
-        if (donationID == null || donationID.trim().isEmpty()) {
-            return;
-        }
-
-        FoodDonation donation = donationManager != null
-                ? donationManager.findDonationByID(donationID.trim())
-                : null;
-
-        outputArea.setText("");
-        outputArea.append("========== DONATION DETAILS ==========\n\n");
-        if (donation == null) {
-            outputArea.append("Donation not found.\n");
-        } else {
-            outputArea.append(donation.toString() + "\n");
-        }
-    }
-
-    private void updateDonationStatus() {
-        String donationID = JOptionPane.showInputDialog(this, "Enter Donation ID to update:");
-        if (donationID == null || donationID.trim().isEmpty()) {
-            return;
-        }
-
-        String trimmedId = donationID.trim();
-        FoodDonation donation = donationManager != null
-                ? donationManager.findDonationByID(trimmedId)
-                : null;
-
-        if (donation == null) {
-            JOptionPane.showMessageDialog(this, "Donation not found.");
-            return;
-        }
-
-        String[] statuses = {"AVAILABLE", "RESERVED", "EXPIRED", "COMPLETED"};
-        String selectedStatus = (String) JOptionPane.showInputDialog(
-                this,
-                "Current Status: " + donation.getStatus() + "\nSelect new status:",
-                "Update Donation Status",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                statuses,
-                statuses[0]
-        );
-
-        if (selectedStatus == null) {
-            return;
-        }
-
-        try {
-            Method m = donationManager.getClass().getMethod("updateDonationStatus", String.class, String.class);
-            m.invoke(donationManager, trimmedId, selectedStatus);
-        } catch (Exception e) {
-            try {
-                Method setter = donation.getClass().getMethod("setStatus", String.class);
-                setter.invoke(donation, selectedStatus);
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Unable to update donation status automatically.");
+            if (donations.length == 0) {
+                outputArea.append("No donations found.\n");
                 return;
             }
-        }
 
-        FoodDonation updated = donationManager.findDonationByID(trimmedId);
-        outputArea.setText("");
-        outputArea.append("========== UPDATED DONATION ==========\n\n");
-        outputArea.append((updated != null ? updated : donation).toString() + "\n");
+            for (int i = 0; i < donations.length; i++) {
+                if (donations[i] != null) {
+                    outputArea.append("#" + (i + 1) + " " + donations[i].toString() + "\n");
+                    outputArea.append("--------------------------------------------------------\n");
+                }
+            }
+        } else if (choice == 1) {
+            String donationID = JOptionPane.showInputDialog(this, "Enter Donation ID:");
+            if (donationID == null || donationID.trim().isEmpty()) {
+                return;
+            }
+
+            FoodDonation donation = (donationManager != null)
+                    ? donationManager.findDonationByID(donationID.trim())
+                    : null;
+
+            outputArea.setText("");
+            outputArea.append("========== DONATION DETAILS ==========\n\n");
+            outputArea.append(donation == null ? "Donation not found.\n" : donation.toString() + "\n");
+        } else if (choice == 2) {
+            String donationID = JOptionPane.showInputDialog(this, "Enter Donation ID to update status:");
+            if (donationID == null || donationID.trim().isEmpty()) {
+                return;
+            }
+
+            String trimmedId = donationID.trim();
+            FoodDonation donation = (donationManager != null)
+                    ? donationManager.findDonationByID(trimmedId)
+                    : null;
+
+            if (donation == null) {
+                JOptionPane.showMessageDialog(this, "Donation not found.");
+                return;
+            }
+
+            String[] statuses = {"AVAILABLE", "RESERVED", "COMPLETED"};
+            String newStatus = (String) JOptionPane.showInputDialog(
+                    this,
+                    "Current Status: " + donation.getStatus() + "\nSelect new status:",
+                    "Update Donation Status",
+                    JOptionPane.PLAIN_MESSAGE,
+                    null,
+                    statuses,
+                    donation.getStatus()
+            );
+
+            if (newStatus != null) {
+                donation.setStatus(newStatus);
+                donationManager.saveDonations();
+                outputArea.setText("");
+                outputArea.append("========== UPDATED DONATION ==========\n\n");
+                outputArea.append(donation.toString() + "\n");
+            }
+        }
     }
 
-    // 4. Manage Requests & Approval/Rejection/Status
+    // 4. Manage Requests
     private void manageRequests() {
-        String[] options = {"List All Requests", "Approve / Reject by ID", "Set Custom Status by ID"};
+        String[] options = {"List All Requests", "Approve / Reject by ID"};
         int choice = JOptionPane.showOptionDialog(
                 this,
-                "Choose a request management action:",
+                "Choose a request action:",
                 "Manage Requests",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -449,34 +282,31 @@ public class AdminFrame extends JFrame {
         );
 
         if (choice == 0) {
-            listAllRequests();
-        } else if (choice == 1) {
-            approveOrRejectRequest();
-        } else if (choice == 2) {
-            setCustomRequestStatus();
-        }
-    }
+            DonationRequest[] requests = (requestManager != null) ? requestManager.getAllRequests() : new DonationRequest[0];
+            outputArea.setText("");
+            outputArea.append("========================================================\n");
+            outputArea.append("                    ALL REQUESTS (" + requests.length + ")\n");
+            outputArea.append("========================================================\n\n");
 
-    private void listAllRequests() {
-        DonationRequest[] requests = getRequestsArray();
-        outputArea.setText("");
-        outputArea.append("========================================================\n");
-        outputArea.append("                    ALL REQUESTS (" + requests.length + ")\n");
-        outputArea.append("========================================================\n\n");
+            if (requests.length == 0) {
+                outputArea.append("No requests found.\n");
+                return;
+            }
 
-        if (requests.length == 0) {
-            outputArea.append("No requests available to display.\n");
+            for (int i = 0; i < requests.length; i++) {
+                if (requests[i] != null) {
+                    outputArea.append("#" + (i + 1) + "\n");
+                    renderRequestDetails(requests[i]);
+                    outputArea.append("--------------------------------------------------------\n");
+                }
+            }
             return;
         }
 
-        for (int i = 0; i < requests.length; i++) {
-            outputArea.append((i + 1) + ". ");
-            renderRequestDetails(requests[i]);
-            outputArea.append("--------------------------------------------------------\n");
+        if (choice != 1) {
+            return;
         }
-    }
 
-    private void approveOrRejectRequest() {
         String requestID = JOptionPane.showInputDialog(this, "Enter Request ID:");
         if (requestID == null || requestID.trim().isEmpty()) {
             return;
@@ -494,11 +324,11 @@ public class AdminFrame extends JFrame {
         renderRequestDetails(request);
 
         if (!"Pending".equalsIgnoreCase(request.getStatus())) {
-            outputArea.append("\nThis request has already been processed (Status: " + request.getStatus() + ").\n");
+            outputArea.append("\nThis request has already been processed.\n");
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(
+        int action = JOptionPane.showConfirmDialog(
                 this,
                 "Approve this request?\nChoose Yes to approve, No to reject.",
                 "Manage Request",
@@ -506,14 +336,17 @@ public class AdminFrame extends JFrame {
         );
 
         try {
-            if (choice == JOptionPane.YES_OPTION) {
+            if (action == JOptionPane.YES_OPTION) {
                 requestManager.approveRequest(trimmedId);
+                requestManager.saveRequests();
+                donationManager.saveDonations();
                 DonationRequest updated = requestManager.getRequest(trimmedId);
                 outputArea.setText("");
                 renderRequestDetails(updated != null ? updated : request);
                 outputArea.append("\nRequest approved.\n");
-            } else if (choice == JOptionPane.NO_OPTION) {
+            } else if (action == JOptionPane.NO_OPTION) {
                 requestManager.rejectRequest(trimmedId);
+                requestManager.saveRequests();
                 DonationRequest updated = requestManager.getRequest(trimmedId);
                 outputArea.setText("");
                 renderRequestDetails(updated != null ? updated : request);
@@ -521,60 +354,8 @@ public class AdminFrame extends JFrame {
             } else {
                 outputArea.append("\nNo changes made.\n");
             }
-        } catch (Exception ex) {
+        } catch (InvalidRequestException ex) {
             outputArea.append("\nError: " + ex.getMessage() + "\n");
-        }
-    }
-
-    private void setCustomRequestStatus() {
-        String requestID = JOptionPane.showInputDialog(this, "Enter Request ID:");
-        if (requestID == null || requestID.trim().isEmpty()) {
-            return;
-        }
-
-        String trimmedId = requestID.trim();
-        DonationRequest request = requestManager.getRequest(trimmedId);
-        if (request == null) {
-            JOptionPane.showMessageDialog(this, "Request not found.");
-            return;
-        }
-
-        String[] statuses = {"Pending", "Approved", "Completed", "Rejected"};
-        String selected = (String) JOptionPane.showInputDialog(
-                this,
-                "Current Status: " + request.getStatus() + "\nSelect new status:",
-                "Update Request Status",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                statuses,
-                request.getStatus()
-        );
-
-        if (selected == null) {
-            return;
-        }
-
-        try {
-            if ("Approved".equalsIgnoreCase(selected)) {
-                requestManager.approveRequest(trimmedId);
-            } else if ("Rejected".equalsIgnoreCase(selected)) {
-                requestManager.rejectRequest(trimmedId);
-            } else {
-                try {
-                    Method m = requestManager.getClass().getMethod("updateRequestStatus", String.class, String.class);
-                    m.invoke(requestManager, trimmedId, selected);
-                } catch (Exception ignored) {
-                    Method setter = request.getClass().getMethod("setStatus", String.class);
-                    setter.invoke(request, selected);
-                }
-            }
-
-            DonationRequest updated = requestManager.getRequest(trimmedId);
-            outputArea.setText("");
-            renderRequestDetails(updated != null ? updated : request);
-            outputArea.append("\nStatus updated to: " + selected + "\n");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error updating status: " + ex.getMessage());
         }
     }
 
@@ -616,6 +397,26 @@ public class AdminFrame extends JFrame {
             int quantity = Integer.parseInt(quantityField.getText().trim());
             String location = locationField.getText().trim();
 
+            if (category.isEmpty() || location.isEmpty()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Food category and collection location cannot be empty.",
+                        "Input Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
+
+            if (quantity <= 0) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Required quantity must be greater than zero.",
+                        "Input Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
+
             DonationMatcher.MatchResult[] matches = matcher.findMatches(
                     donationManager,
                     category,
@@ -637,21 +438,29 @@ public class AdminFrame extends JFrame {
                 }
             }
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Quantity must be a valid number.");
-        } catch (MatchingException ex) {
-            JOptionPane.showMessageDialog(this, "Matching error: " + ex.getMessage());
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Quantity must be a valid number.",
+                    "Input Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Matching failed: " + ex.getMessage(),
+                    "Matching Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
-    // 6. Summary Report with Text File I/O
+    // 6. Save & Reload Summary Report via FileManager
     private void handleReportActions() {
-        String[] options = {"Generate & Save Report to File", "Reload Saved Report from File"};
+        String[] options = {"Generate & Save Report", "Reload Saved Report"};
         int choice = JOptionPane.showOptionDialog(
                 this,
-                "Choose a report file action:",
-                "Admin Summary Report",
+                "Choose a report action:",
+                "Admin Report",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.INFORMATION_MESSAGE,
                 null,
@@ -660,7 +469,7 @@ public class AdminFrame extends JFrame {
         );
 
         if (choice == 0) {
-            FoodDonation[] donations = getSafeDonations();
+            FoodDonation[] donations = (donationManager != null) ? donationManager.getAllDonations() : new FoodDonation[0];
             int totalRemainingQty = 0;
             for (int i = 0; i < donations.length; i++) {
                 if (donations[i] != null) {
@@ -668,81 +477,46 @@ public class AdminFrame extends JFrame {
                 }
             }
 
+            int userCount = (userManager != null) ? userManager.getAllUsers().length : 0;
+            String adminName = (admin != null && admin.getname() != null) ? admin.getname() : "Admin";
+
             String report = "FOODBRIDGE ADMIN SUMMARY REPORT\n"
                     + "========================================================\n"
-                    + "Generated by:      " + getAdminDisplayName() + "\n"
-                    + "Total Users:         " + getUsersArray().length + "\n"
+                    + "Generated by:        " + adminName + "\n"
+                    + "Total Users:         " + userCount + "\n"
                     + "Total Donations:     " + donations.length + "\n"
                     + "Remaining Quantity:  " + totalRemainingQty + "\n"
                     + "Total Requests:      " + (requestManager != null ? requestManager.getRequestCount() : 0) + "\n"
-                    + "Pending Requests:    " + countRequestsSafe("Pending") + "\n"
-                    + "Approved Requests:   " + countRequestsSafe("Approved") + "\n"
-                    + "Completed Requests:  " + countRequestsSafe("Completed") + "\n"
-                    + "Rejected Requests:   " + countRequestsSafe("Rejected") + "\n"
+                    + "Pending Requests:    " + (requestManager != null ? requestManager.countRequestsByStatus("Pending") : 0) + "\n"
+                    + "Approved Requests:   " + (requestManager != null ? requestManager.countRequestsByStatus("Approved") : 0) + "\n"
+                    + "Completed Requests:  " + (requestManager != null ? requestManager.countRequestsByStatus("Completed") : 0) + "\n"
+                    + "Rejected Requests:   " + (requestManager != null ? requestManager.countRequestsByStatus("Rejected") : 0) + "\n"
                     + "========================================================\n";
 
             try {
-                reportStorage.saveReport(report);
+                FileManager.saveAdminReport(report);
                 outputArea.setText(report + "\nSaved to text file successfully.");
-            } catch (MatchingException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage());
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to save report: " + ex.getMessage(),
+                        "Report Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
             }
         } else if (choice == 1) {
             try {
-                String loaded = reportStorage.loadReport();
+                String loaded = FileManager.loadAdminReport();
                 outputArea.setText(loaded);
-            } catch (MatchingException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage());
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Failed to load report: " + ex.getMessage(),
+                        "Report Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
             }
         }
-    }
-
-    // Helpers using plain arrays only
-    private FoodDonation[] getSafeDonations() {
-        if (donationManager == null) {
-            return new FoodDonation[0];
-        }
-        FoodDonation[] donations = donationManager.getAllDonations();
-        return donations != null ? donations : new FoodDonation[0];
-    }
-
-    private DonationRequest[] getRequestsArray() {
-        if (requestManager == null) {
-            return new DonationRequest[0];
-        }
-        Object raw = invokeFirstAvailable(requestManager, "getAllRequests", "getRequests", "getRequestList");
-        if (raw == null || !raw.getClass().isArray()) {
-            return new DonationRequest[0];
-        }
-        int len = Array.getLength(raw);
-        DonationRequest[] temp = new DonationRequest[len];
-        int count = 0;
-        for (int i = 0; i < len; i++) {
-            Object item = Array.get(raw, i);
-            if (item instanceof DonationRequest) {
-                temp[count] = (DonationRequest) item;
-                count++;
-            }
-        }
-        DonationRequest[] result = new DonationRequest[count];
-        for (int i = 0; i < count; i++) {
-            result[i] = temp[i];
-        }
-        return result;
-    }
-
-    private Object invokeFirstAvailable(Object target, String... methodNames) {
-        if (target == null) {
-            return null;
-        }
-        for (int i = 0; i < methodNames.length; i++) {
-            try {
-                Method m = target.getClass().getMethod(methodNames[i]);
-                return m.invoke(target);
-            } catch (Exception ignored) {
-            }
-        }
-        return null;
     }
 
     private void logout() {
