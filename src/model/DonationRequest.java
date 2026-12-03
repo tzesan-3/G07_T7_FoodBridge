@@ -1,21 +1,15 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package model;
 
-/**
- *
- * @author Owner
- */
 public class DonationRequest {
+    
     private String requestId;
     private String recipientId;
     private String donationId;
     private int quantity;
     private String status;
     
-     public void createRequest(String req, String rcpt, String donation, int qty) {
+    public void createRequest(String req, String rcpt, String donation, int qty) {
+        
         requestId = req;
         recipientId = rcpt;
         donationId = donation;
@@ -23,7 +17,7 @@ public class DonationRequest {
         status = "Pending";
    }
      
-     public String getRequestId() {
+    public String getRequestId() {
         return requestId;
     }
 
@@ -50,7 +44,6 @@ public class DonationRequest {
     public String getRequestData() {
         return requestId + "|" + donationId + "|"
                 + recipientId + "|" + quantity + "|" + status;
-    }
-    
+    }  
 }
 
