@@ -43,13 +43,14 @@ public class DonationRequest {
         return status;
     }
     
-     public void setStatus(String newStatus) {
+    public void setStatus(String newStatus) {
         status = newStatus;
     }
      
-     public String getRequestData() {
-        return requestId + "," + donationId + ","
-               + recipientId + "," + quantity + "," + status;
+    public String getRequestData() {
+        return requestId + "|" + donationId + "|"
+                + recipientId + "|" + quantity + "|" + status;
     }
+    
 }
 
