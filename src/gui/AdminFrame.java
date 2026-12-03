@@ -466,7 +466,7 @@ public class AdminFrame extends JFrame {
         }
     }
 
-    /* 6. Save & Reload Summary Report via FileManager
+    // 6. Save & Reload Summary Report via FileManager
     private void handleReportActions() {
         String[] options = {"Generate & Save Report", "Reload Saved Report"};
         int choice = JOptionPane.showOptionDialog(
@@ -529,7 +529,7 @@ public class AdminFrame extends JFrame {
                 );
             }
         }
-    } */
+    } 
 
     private void logout() {
         int choice = JOptionPane.showConfirmDialog(
