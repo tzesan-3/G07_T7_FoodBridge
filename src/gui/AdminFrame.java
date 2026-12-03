@@ -13,6 +13,7 @@ import service.DonationManager;
 import service.RequestManager;
 import service.DonationMatcher;
 import service.FileManager;
+import service.AdminManager;
 import exception.InvalidRequestException;
 
 public class AdminFrame extends JFrame {
@@ -506,7 +507,7 @@ public class AdminFrame extends JFrame {
                     + "========================================================\n";
 
             try {
-                FileManager.saveAdminReport(report);
+                AdminManager.saveAdminReport(report);
                 outputArea.setText(report + "\nSaved to text file successfully.");
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(
@@ -518,7 +519,7 @@ public class AdminFrame extends JFrame {
             }
         } else if (choice == 1) {
             try {
-                String loaded = FileManager.loadAdminReport();
+                String loaded = AdminManager.loadAdminReport();
                 outputArea.setText(loaded);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(
