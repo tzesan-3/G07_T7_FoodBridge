@@ -1,485 +1,347 @@
 
-
-
 package service;
 
+import model.FoodDonation;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.time.format.DateTimeParseException;
 
 public class DonationMatcher {
 
-    private final int MAX_DONATIONS = 1000;
-    private final int MAX_REQUESTS = 1000;
+    // Maximum score: 100
+    private static final int CATEGORY_SCORE = 30;
+    private static final int QUANTITY_SCORE = 25;
+    private static final int LOCATION_SCORE = 20;
+    private static final int TIME_SCORE = 25;
 
-    // Donation information
-    private String[] donationIds;
-    private String[] foodCategories;
-    private int[] quantitiesAvailable;
-    private String[] donationLocations;
-    private LocalDate[] expiryDates;
-    private LocalDate[] useByDates;
-    private String[] donationStatuses;
+    // Find and rank suitable donations
+    public MatchResult[] findMatches(
+            DonationManager donationManager,
+            String requestedCategory,
+            int requestedQuantity,
+            String recipientLocation) {
 
-    // Recipient request information
-    private String[] requestIds;
-    private String[] requestedCategories;
-    private int[] quantitiesRequested;
-    private String[] recipientLocations;
+        if (donationManager == null ||
+            requestedCategory == null ||
+            requestedCategory.isBlank() ||
+            recipientLocation == null ||
+            recipientLocation.isBlank() ||
+            requestedQuantity <= 0) {
 
-    private int donationCount;
-    private int requestCount;
-
-    // Constructor
-    public DonationMatcher() {
-
-        donationIds = new String[MAX_DONATIONS];
-        foodCategories = new String[MAX_DONATIONS];
-        quantitiesAvailable = new int[MAX_DONATIONS];
-        donationLocations = new String[MAX_DONATIONS];
-        expiryDates = new LocalDate[MAX_DONATIONS];
-        useByDates = new LocalDate[MAX_DONATIONS];
-        donationStatuses = new String[MAX_DONATIONS];
-
-        requestIds = new String[MAX_REQUESTS];
-        requestedCategories = new String[MAX_REQUESTS];
-        quantitiesRequested = new int[MAX_REQUESTS];
-        recipientLocations = new String[MAX_REQUESTS];
-
-        donationCount = 0;
-        requestCount = 0;
-    }
-
-    // Add donation information
-    // Date format: YYYY-MM-DD
-    public void addDonation(String donationId,
-                            String category,
-                            int quantity,
-                            String location,
-                            String expiryDate,
-                            String useByDate,
-                            String status)
-                            throws InvalidMatchDataException {
-
-        if (isEmpty(donationId) || isEmpty(category)
-                || isEmpty(location) || isEmpty(status)) {
-            throw new InvalidMatchDataException(
-                    "Donation information cannot be empty.");
+            return new MatchResult[0];
         }
 
-        if (quantity <= 0) {
-            throw new InvalidMatchDataException(
-                    "Available quantity must be greater than zero.");
-        }
+        // Retrieve all donations from DonationManager
+        FoodDonation[] donations = donationManager.getAllDonations();
 
-        if (donationCount >= MAX_DONATIONS) {
-            throw new InvalidMatchDataException(
-                    "Donation storage is full.");
-        }
-
-        for (int i = 0; i < donationCount; i++) {
-            if (donationIds[i].equalsIgnoreCase(donationId.trim())) {
-                throw new InvalidMatchDataException(
-                        "Donation ID already exists.");
-            }
-        }
-
-        LocalDate expiry = parseDate(expiryDate);
-        LocalDate useBy = parseDate(useByDate);
-
-        if (expiry == null && useBy == null) {
-            throw new InvalidMatchDataException(
-                    "At least one expiry or use-by date is required.");
-        }
-
-        donationIds[donationCount] = donationId.trim();
-        foodCategories[donationCount] = category.trim();
-        quantitiesAvailable[donationCount] = quantity;
-        donationLocations[donationCount] = location.trim();
-        expiryDates[donationCount] = expiry;
-        useByDates[donationCount] = useBy;
-        donationStatuses[donationCount] = status.trim();
-
-        donationCount++;
-    }
-
-    // Add recipient request information
-    public void addRequest(String requestId,
-                           String category,
-                           int quantity,
-                           String location)
-                           throws InvalidMatchDataException {
-
-        if (isEmpty(requestId) || isEmpty(category)
-                || isEmpty(location)) {
-            throw new InvalidMatchDataException(
-                    "Request information cannot be empty.");
-        }
-
-        if (quantity <= 0) {
-            throw new InvalidMatchDataException(
-                    "Requested quantity must be greater than zero.");
-        }
-
-        if (requestCount >= MAX_REQUESTS) {
-            throw new InvalidMatchDataException(
-                    "Request storage is full.");
-        }
-
-        for (int i = 0; i < requestCount; i++) {
-            if (requestIds[i].equalsIgnoreCase(requestId.trim())) {
-                throw new InvalidMatchDataException(
-                        "Request ID already exists.");
-            }
-        }
-
-        requestIds[requestCount] = requestId.trim();
-        requestedCategories[requestCount] = category.trim();
-        quantitiesRequested[requestCount] = quantity;
-        recipientLocations[requestCount] = location.trim();
-
-        requestCount++;
-    }
-
-    // Find suitable donation-request matches
-    public MatchResult[] findMatches(String currentDate)
-            throws InvalidMatchDataException {
-
-        LocalDate today = parseDate(currentDate);
-
-        if (today == null) {
-            throw new InvalidMatchDataException(
-                    "Invalid current date. Use YYYY-MM-DD.");
-        }
-
-        MatchResult[] results =
-                new MatchResult[donationCount * requestCount];
-
+        MatchResult[] results = new MatchResult[donations.length];
         int matchCount = 0;
 
-        for (int i = 0; i < donationCount; i++) {
+        LocalDate today = LocalDate.now();
 
-            for (int j = 0; j < requestCount; j++) {
+        for (int i = 0; i < donations.length; i++) {
 
-                boolean categoryMatch =
-                        foodCategories[i].equalsIgnoreCase(
-                                requestedCategories[j]);
+            FoodDonation donation = donations[i];
 
-                boolean sufficientQuantity =
-                        quantitiesAvailable[i] >=
-                                quantitiesRequested[j];
-
-                boolean available =
-                        donationStatuses[i].equalsIgnoreCase(
-                                "Available");
-
-                LocalDate deadline = getDeadline(i);
-
-                boolean notExpired =
-                        !deadline.isBefore(today);
-
-                if (categoryMatch && sufficientQuantity
-                        && available && notExpired) {
-
-                    int quantityScore = calculateQuantityScore(
-                            quantitiesAvailable[i],
-                            quantitiesRequested[j]);
-
-                    int locationScore = calculateLocationScore(
-                            donationLocations[i],
-                            recipientLocations[j]);
-
-                    int timeScore = calculateTimeScore(
-                            deadline, today);
-
-                    int totalScore = 30
-                            + quantityScore
-                            + locationScore
-                            + timeScore;
-
-                    String explanation = generateExplanation(
-                            i, j, deadline, today,
-                            quantityScore, locationScore);
-
-                    results[matchCount] = new MatchResult(
-                            donationIds[i],
-                            requestIds[j],
-                            foodCategories[i],
-                            quantitiesAvailable[i],
-                            quantitiesRequested[j],
-                            donationLocations[i],
-                            deadline,
-                            totalScore,
-                            explanation
-                    );
-
-                    matchCount++;
-                }
+            if (donation == null) {
+                continue;
             }
+
+            // 1. FOOD CATEGORY
+            if (donation.getCategory() == null ||
+                !donation.getCategory().equalsIgnoreCase(
+                    requestedCategory.trim())) {
+
+                continue;
+            }
+
+            // 2. QUANTITY AVAILABLE
+            int available = donation.getRemainingQuantity();
+
+            if (available < requestedQuantity || available <= 0) {
+                continue;
+            }
+
+            // Check donation status
+            String status = donation.getStatus();
+
+            if (status == null ||
+                (!status.equalsIgnoreCase("AVAILABLE") &&
+                 !status.equalsIgnoreCase("RESERVED"))) {
+
+                continue;
+            }
+
+            // 3. EXPIRY DATE
+            LocalDate expiryDate;
+
+            try {
+                expiryDate = LocalDate.parse(donation.getExpiryDate());
+            } catch (Exception e) {
+                continue;
+            }
+
+            // Exclude expired donations
+            if (expiryDate.isBefore(today)) {
+                continue;
+            }
+
+            long daysRemaining =
+                ChronoUnit.DAYS.between(today, expiryDate);
+
+            // Calculate individual scores
+            int categoryPoints = CATEGORY_SCORE;
+
+            int quantityPoints = calculateQuantityScore(
+                available, requestedQuantity);
+
+            int locationPoints = calculateLocationScore(
+                donation.getLocation(), recipientLocation);
+
+            int timePoints = calculateTimeScore(daysRemaining);
+
+            // Calculate total score
+            int totalScore = categoryPoints
+                    + quantityPoints
+                    + locationPoints
+                    + timePoints;
+
+            // Generate recommendation explanation
+            String explanation = generateExplanation(
+                donation,
+                available,
+                requestedQuantity,
+                daysRemaining,
+                categoryPoints,
+                quantityPoints,
+                locationPoints,
+                timePoints
+            );
+
+            // Store recommendation
+            results[matchCount] = new MatchResult(
+                donation,
+                requestedQuantity,
+                totalScore,
+                daysRemaining,
+                explanation
+            );
+
+            matchCount++;
         }
 
-        // Store only successful matches
-        MatchResult[] matches = new MatchResult[matchCount];
+        // Create array containing only valid matches
+        MatchResult[] finalResults = new MatchResult[matchCount];
 
         for (int i = 0; i < matchCount; i++) {
-            matches[i] = results[i];
+            finalResults[i] = results[i];
         }
 
-        sortMatches(matches);
+        // Rank recommendations by score
+        sortMatches(finalResults);
 
-        return matches;
+        return finalResults;
     }
 
-    // Quantity suitability score (25 points maximum)
-    private int calculateQuantityScore(int available,
-                                       int requested) {
+    // Calculate quantity suitability
+    private int calculateQuantityScore(
+            int available, int requested) {
+
+        double surplusPercentage =
+            ((double) (available - requested) / requested) * 100;
 
         if (available == requested) {
             return 25;
-        }
-
-        double surplus =
-                ((double) (available - requested) / requested) * 100;
-
-        if (surplus <= 25) {
+        } else if (surplusPercentage <= 25) {
             return 22;
-        } else if (surplus <= 50) {
+        } else if (surplusPercentage <= 50) {
             return 18;
         } else {
             return 12;
         }
     }
 
-    // Collection location score (20 points maximum)
-    private int calculateLocationScore(String donationLocation,
-                                       String recipientLocation) {
+    // Calculate collection location suitability
+    private int calculateLocationScore(
+            String donationLocation,
+            String recipientLocation) {
 
-        String donation = donationLocation.trim().toLowerCase();
-        String recipient = recipientLocation.trim().toLowerCase();
+        if (donationLocation == null ||
+            recipientLocation == null ||
+            donationLocation.isBlank() ||
+            recipientLocation.isBlank()) {
 
-        if (donation.equals(recipient)) {
+            return 0;
+        }
+
+        String donation = donationLocation.trim();
+        String recipient = recipientLocation.trim();
+
+        if (donation.equalsIgnoreCase(recipient)) {
             return 20;
-        }
+        } else if (
+            donation.toLowerCase().contains(recipient.toLowerCase()) ||
+            recipient.toLowerCase().contains(donation.toLowerCase())) {
 
-        if (donation.contains(recipient)
-                || recipient.contains(donation)) {
             return 10;
+        } else {
+            return 0;
         }
-
-        return 0;
     }
 
-    // Expiry and use-by urgency score (25 points maximum)
-    private int calculateTimeScore(LocalDate deadline,
-                                   LocalDate today) {
+    // Calculate urgency based on expiry date
+    private int calculateTimeScore(long daysRemaining) {
 
-        long daysLeft = ChronoUnit.DAYS.between(
-                today, deadline);
-
-        if (daysLeft <= 1) {
+        if (daysRemaining <= 1) {
             return 25;
-        } else if (daysLeft <= 3) {
+        } else if (daysRemaining <= 3) {
             return 22;
-        } else if (daysLeft <= 7) {
+        } else if (daysRemaining <= 7) {
             return 18;
-        } else if (daysLeft <= 14) {
+        } else if (daysRemaining <= 14) {
             return 12;
         } else {
             return 5;
         }
     }
 
-    // Find the earliest applicable deadline
-    private LocalDate getDeadline(int index) {
+    // Explain why a donation is recommended
+    private String generateExplanation(
+            FoodDonation donation,
+            int available,
+            int requested,
+            long daysRemaining,
+            int categoryPoints,
+            int quantityPoints,
+            int locationPoints,
+            int timePoints) {
 
-        LocalDate expiry = expiryDates[index];
-        LocalDate useBy = useByDates[index];
+        String explanation = "";
 
-        if (expiry == null) {
-            return useBy;
-        }
+        explanation += "Food category matches. ";
 
-        if (useBy == null) {
-            return expiry;
-        }
+        explanation += "Available quantity: " + available
+                + ", requested quantity: " + requested + ". ";
 
-        if (expiry.isBefore(useBy)) {
-            return expiry;
-        }
-
-        return useBy;
-    }
-
-    // Generate explanation for recommendation
-    private String generateExplanation(int donationIndex,
-                                       int requestIndex,
-                                       LocalDate deadline,
-                                       LocalDate today,
-                                       int quantityScore,
-                                       int locationScore) {
-
-        String explanation =
-                "Food category matches the request. ";
-
-        if (quantityScore == 25) {
-            explanation +=
-                    "Available quantity exactly matches the request. ";
+        if (locationPoints == 20) {
+            explanation += "Collection location matches exactly. ";
+        } else if (locationPoints == 10) {
+            explanation += "Collection locations are similar. ";
         } else {
-            explanation +=
-                    "Sufficient food quantity is available. ";
+            explanation += "Collection locations are different. ";
         }
 
-        if (locationScore == 20) {
-            explanation +=
-                    "Collection locations match. ";
-        } else if (locationScore == 10) {
-            explanation +=
-                    "Location names partially match. ";
-        } else {
-            explanation +=
-                    "Collection locations differ; transportation "
-                    + "arrangements should be checked. ";
-        }
+        explanation += "Expiry date: "
+                + donation.getExpiryDate()
+                + " (" + daysRemaining + " days remaining). ";
 
-        long daysLeft = ChronoUnit.DAYS.between(
-                today, deadline);
-
-        if (daysLeft == 0) {
-            explanation += "Collection deadline is today.";
-        } else if (daysLeft == 1) {
-            explanation += "Only 1 day remains before the deadline.";
-        } else {
-            explanation += "Time remaining before deadline: "
-                    + daysLeft + " days.";
-        }
+        explanation += "Score breakdown: Category "
+                + categoryPoints
+                + ", Quantity " + quantityPoints
+                + ", Location " + locationPoints
+                + ", Time " + timePoints + ".";
 
         return explanation;
     }
 
-    // Bubble Sort: highest score first
-    private void sortMatches(MatchResult[] matches) {
+    // Sort recommendations from highest score to lowest score
+    private void sortMatches(MatchResult[] results) {
 
-        for (int i = 0; i < matches.length - 1; i++) {
+        for (int i = 0; i < results.length - 1; i++) {
 
-            for (int j = 0; j < matches.length - i - 1; j++) {
+            for (int j = 0; j < results.length - i - 1; j++) {
 
-                if (matches[j].getScore()
-                        < matches[j + 1].getScore()) {
+                if (results[j].getScore()
+                        < results[j + 1].getScore()) {
 
-                    MatchResult temp = matches[j];
-                    matches[j] = matches[j + 1];
-                    matches[j + 1] = temp;
+                    MatchResult temp = results[j];
+
+                    results[j] = results[j + 1];
+
+                    results[j + 1] = temp;
                 }
             }
         }
     }
 
-    // Check empty strings
-    private boolean isEmpty(String value) {
-        return value == null || value.trim().isEmpty();
-    }
-
-    // Parse date
-    private LocalDate parseDate(String date)
-            throws InvalidMatchDataException {
-
-        if (date == null || date.trim().isEmpty()) {
-            return null;
-        }
-
-        try {
-            return LocalDate.parse(date.trim());
-        } catch (DateTimeParseException e) {
-            throw new InvalidMatchDataException(
-                    "Invalid date. Use YYYY-MM-DD.");
-        }
-    }
-
-    // Getters
-    public int getDonationCount() {
-        return donationCount;
-    }
-
-    public int getRequestCount() {
-        return requestCount;
-    }
-
-    // Matching result class
+    // Store information about each recommendation
     public static class MatchResult {
 
-        private String donationId;
-        private String requestId;
-        private String category;
-        private int quantityAvailable;
-        private int quantityRequested;
-        private String location;
-        private LocalDate deadline;
+        private FoodDonation donation;
+        private int requestedQuantity;
         private int score;
+        private long daysRemaining;
         private String explanation;
 
-        public MatchResult(String donationId,
-                           String requestId,
-                           String category,
-                           int quantityAvailable,
-                           int quantityRequested,
-                           String location,
-                           LocalDate deadline,
-                           int score,
-                           String explanation) {
+        public MatchResult(
+                FoodDonation donation,
+                int requestedQuantity,
+                int score,
+                long daysRemaining,
+                String explanation) {
 
-            this.donationId = donationId;
-            this.requestId = requestId;
-            this.category = category;
-            this.quantityAvailable = quantityAvailable;
-            this.quantityRequested = quantityRequested;
-            this.location = location;
-            this.deadline = deadline;
+            this.donation = donation;
+            this.requestedQuantity = requestedQuantity;
             this.score = score;
+            this.daysRemaining = daysRemaining;
             this.explanation = explanation;
         }
 
-        public String getDonationId() {
-            return donationId;
+        public FoodDonation getDonation() {
+            return donation;
         }
 
-        public String getRequestId() {
-            return requestId;
+        public String getDonationID() {
+            return donation.getDonationID();
+        }
+
+        public String getFoodName() {
+            return donation.getFoodName();
         }
 
         public String getCategory() {
-            return category;
+            return donation.getCategory();
         }
 
         public int getQuantityAvailable() {
-            return quantityAvailable;
+            return donation.getRemainingQuantity();
         }
 
         public int getQuantityRequested() {
-            return quantityRequested;
+            return requestedQuantity;
         }
 
         public String getLocation() {
-            return location;
+            return donation.getLocation();
         }
 
-        public LocalDate getDeadline() {
-            return deadline;
+        public String getExpiryDate() {
+            return donation.getExpiryDate();
         }
 
         public int getScore() {
             return score;
         }
 
+        public long getDaysRemaining() {
+            return daysRemaining;
+        }
+
         public String getExplanation() {
             return explanation;
         }
-    }
 
-    // Custom exception
-    public static class InvalidMatchDataException extends Exception {
+        @Override
+        public String toString() {
 
-        public InvalidMatchDataException(String message) {
-            super(message);
+            return "Donation ID: " + getDonationID()
+                    + "\nFood: " + getFoodName()
+                    + "\nCategory: " + getCategory()
+                    + "\nAvailable Quantity: " + getQuantityAvailable()
+                    + "\nRequested Quantity: " + requestedQuantity
+                    + "\nLocation: " + getLocation()
+                    + "\nExpiry Date: " + getExpiryDate()
+                    + "\nMatch Score: " + score + "/100"
+                    + "\nReason: " + explanation;
         }
     }
 }
