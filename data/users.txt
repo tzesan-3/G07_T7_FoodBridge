@@ -1,3 +1,6 @@
 Example
+
 A001|Angel|Angel@test.com|123456|Donor|Individual
+D002|Donor1|donor@gmail.com|donor1234|Donor|Organisation
+
 
