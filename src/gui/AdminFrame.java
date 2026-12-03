@@ -3,6 +3,18 @@ package gui;
 import javax.swing.*;
 import java.awt.*;
 
+import model.Admin;
+import model.User;
+import model.FoodDonation;
+import model.DonationRequest;
+
+import service.UserManager;
+import service.DonationManager;
+import service.RequestManager;
+import service.DonationMatcher;
+import service.FileManager;
+import exception.InvalidRequestException;
+
 public class AdminFrame extends JFrame {
 
     private final Admin admin;
@@ -92,7 +104,7 @@ public class AdminFrame extends JFrame {
         donationsButton.addActionListener(e -> manageDonations());
         requestsButton.addActionListener(e -> manageRequests());
         matchingButton.addActionListener(e -> showRecommendations());
-        reportButton.addActionListener(e -> handleReportActions());
+        //reportButton.addActionListener(e -> handleReportActions());
         logoutButton.addActionListener(e -> logout());
 
         showDashboard();
@@ -454,7 +466,7 @@ public class AdminFrame extends JFrame {
         }
     }
 
-    // 6. Save & Reload Summary Report via FileManager
+    /* 6. Save & Reload Summary Report via FileManager
     private void handleReportActions() {
         String[] options = {"Generate & Save Report", "Reload Saved Report"};
         int choice = JOptionPane.showOptionDialog(
@@ -517,7 +529,7 @@ public class AdminFrame extends JFrame {
                 );
             }
         }
-    }
+    } */
 
     private void logout() {
         int choice = JOptionPane.showConfirmDialog(
