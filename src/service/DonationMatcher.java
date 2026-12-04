@@ -206,42 +206,35 @@ public class DonationMatcher {
 
     // Explain why a donation is recommended
     private String generateExplanation(
-            FoodDonation donation,
-            int available,
-            int requested,
-            long daysRemaining,
-            int categoryPoints,
-            int quantityPoints,
-            int locationPoints,
-            int timePoints) {
+        FoodDonation donation, int available, int requested, long daysRemaining,
+        int categoryPoints, int quantityPoints, int locationPoints, int timePoints) {
 
-        String explanation = "";
+    String explanation = "";
 
-        explanation += "Food category matches. ";
+    explanation += "Category: Food category matches (" 
+            + categoryPoints + "/30)\n";
 
-        explanation += "Available quantity: " + available
-                + ", requested quantity: " + requested + ". ";
+    explanation += "Quantity: " + available + " available, "
+            + requested + " requested (" + quantityPoints + "/25)\n";
 
-        if (locationPoints == 20) {
-            explanation += "Collection location matches exactly. ";
-        } else if (locationPoints == 10) {
-            explanation += "Collection locations are similar. ";
-        } else {
-            explanation += "Collection locations are different. ";
-        }
-
-        explanation += "Expiry date: "
-                + donation.getExpiryDate()
-                + " (" + daysRemaining + " days remaining). ";
-
-        explanation += "Score breakdown: Category "
-                + categoryPoints
-                + ", Quantity " + quantityPoints
-                + ", Location " + locationPoints
-                + ", Time " + timePoints + ".";
-
-        return explanation;
+    if (locationPoints == 20) {
+        explanation += "Location: Exact match (20/20)\n";
+    } else if (locationPoints == 10) {
+        explanation += "Location: Partial match (10/20)\n";
+    } else {
+        explanation += "Location: No match (0/20)\n";
     }
+
+    explanation += "Expiry: " + donation.getExpiryDate()
+            + " (" + daysRemaining + " days remaining, "
+            + timePoints + "/25)\n";
+
+    explanation += "Total Score: "
+            + (categoryPoints + quantityPoints + locationPoints + timePoints)
+            + "/100";
+
+    return explanation;
+}
 
     // Sort recommendations from highest score to lowest score
     private void sortMatches(MatchResult[] results) {
