@@ -382,90 +382,164 @@ public class AdminFrame extends JFrame {
 
     // 5. AI Recommendations Screen
     private void showRecommendations() {
-        JTextField categoryField = new JTextField();
-        JTextField quantityField = new JTextField();
-        JTextField locationField = new JTextField();
 
-        JPanel panel = new JPanel(new GridLayout(3, 2, 5, 10));
-        panel.add(new JLabel("Food Category:"));
-        panel.add(categoryField);
-        panel.add(new JLabel("Required Quantity:"));
-        panel.add(quantityField);
-        panel.add(new JLabel("Collection Location:"));
-        panel.add(locationField);
+    // Category dropdownJCom
+    JComboBox<String> categoryBox = new JComboBox<>(new String[] {
+        "Bakery", "Cooked Food", "Fruits", "Vegetables",
+        "Grains", "Canned Food", "Drinks", "Other"
+    });
 
-        int result = JOptionPane.showConfirmDialog(
-                this,
-                panel,
-                "Find Suitable Donations",
-                JOptionPane.OK_CANCEL_OPTION
+    // Other input fields
+    JTextField quantityField = new JTextField();
+    JTextField locationField = new JTextField();
+
+    // Input panel
+    JPanel panel = new JPanel(new GridLayout(3, 2, 10, 10));
+    panel.setBorder(
+        BorderFactory.createEmptyBorder(15, 15, 15, 15)
+    );
+
+    panel.add(new JLabel("Food Category:"));
+    panel.add(categoryBox);
+
+    panel.add(new JLabel("Required Quantity:"));
+    panel.add(quantityField);
+
+    panel.add(new JLabel("Collection Location:"));
+    panel.add(locationField);
+
+    // Display input form
+    int result = JOptionPane.showConfirmDialog(
+        this,
+        panel,
+        "AI Donation Recommendations",
+        JOptionPane.OK_CANCEL_OPTION,
+        JOptionPane.PLAIN_MESSAGE
+    );
+
+    if (result != JOptionPane.OK_OPTION) {
+        return;
+    }
+
+    // Get input values
+    String category = (String) categoryBox.getSelectedItem();
+    String quantityText = quantityField.getText().trim();
+    String location = locationField.getText().trim();
+
+    // Validate inputs
+    if (quantityText.isEmpty() || location.isEmpty()) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please fill in all fields.",
+            "Missing Information",
+            JOptionPane.WARNING_MESSAGE
         );
+        return;
+    }
 
-        if (result != JOptionPane.OK_OPTION) {
+    int quantity;
+
+    try {
+        quantity = Integer.parseInt(quantityText);
+
+        if (quantity <= 0) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Quantity must be greater than 0.",
+                "Invalid Quantity",
+                JOptionPane.WARNING_MESSAGE
+            );
             return;
         }
 
-        try {
-            String category = categoryField.getText().trim();
-            int quantity = Integer.parseInt(quantityField.getText().trim());
-            String location = locationField.getText().trim();
+    } catch (NumberFormatException e) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please enter a valid number for quantity.",
+            "Invalid Quantity",
+            JOptionPane.WARNING_MESSAGE
+        );
+        return;
+    }
 
-            if (category.isEmpty() || location.isEmpty()) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Food category and collection location cannot be empty.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return;
-            }
+    // Get donation recommendations
+    StringBuilder recommendations = new StringBuilder();
 
-            if (quantity <= 0) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Required quantity must be greater than zero.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return;
-            }
+    recommendations.append("AI DONATION RECOMMENDATIONS\n");
+    recommendations.append("==============================\n\n");
 
-            DonationMatcher.MatchResult[] matches = matcher.findMatches(
-                    donationManager,
-                    category,
-                    quantity,
-                    location
-            );
+    recommendations.append("Requested Category: ")
+            .append(category).append("\n");
 
-            outputArea.setText("");
-            outputArea.append("========================================================\n");
-            outputArea.append("               AI DONATION RECOMMENDATIONS\n");
-            outputArea.append("========================================================\n\n");
+    recommendations.append("Required Quantity: ")
+            .append(quantity).append("\n");
 
-            if (matches.length == 0) {
-                outputArea.append("No suitable donation matches found.\n");
-            } else {
-                for (int i = 0; i < matches.length; i++) {
-                    outputArea.append("Recommendation #" + (i + 1) + "\n");
-                    outputArea.append(matches[i].toString() + "\n\n");
-                }
-            }
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Quantity must be a valid number.",
-                    "Input Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Matching failed: " + ex.getMessage(),
-                    "Matching Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+    recommendations.append("Collection Location: ")
+            .append(location).append("\n\n");
+
+    recommendations.append("MATCHING DONATIONS\n");
+    recommendations.append("------------------------------\n");
+
+    FoodDonation[] donations = donationManager.getAllDonations();
+
+    boolean found = false;
+
+    for (FoodDonation donation : donations) {
+
+        if (donation == null) {
+            continue;
+        }
+
+        if (donation.getCategory().equalsIgnoreCase(category)
+                && donation.getQuantity() >= quantity
+                && donation.getStatus().equalsIgnoreCase("AVAILABLE")) {
+
+            recommendations.append("Donation ID: ")
+                    .append(donation.getDonationID()).append("\n");
+
+            recommendations.append("Food Name: ")
+                    .append(donation.getFoodName()).append("\n");
+
+            recommendations.append("Category: ")
+                    .append(donation.getCategory()).append("\n");
+
+            recommendations.append("Available Quantity: ")
+                    .append(donation.getQuantity()).append("\n");
+
+            recommendations.append("Location: ")
+                    .append(donation.getLocation()).append("\n");
+
+            recommendations.append("------------------------------\n");
+
+            found = true;
         }
     }
+
+    if (!found) {
+        recommendations.append(
+            "No matching donations found.\n"
+        );
+    }
+
+    // Display recommendations
+    JTextArea outputArea = new JTextArea(
+        recommendations.toString()
+    );
+
+    outputArea.setEditable(false);
+    outputArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+
+    JScrollPane scrollPane = new JScrollPane(outputArea);
+    scrollPane.setPreferredSize(new Dimension(550, 400));
+
+    JOptionPane.showMessageDialog(
+        this,
+        scrollPane,
+        "AI Donation Recommendations",
+        JOptionPane.INFORMATION_MESSAGE
+    );
+}
+
 
     // 6. Save & Reload Summary Report via FileManager
     private void handleReportActions() {
