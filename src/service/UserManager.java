@@ -27,6 +27,15 @@ public class UserManager {
         return false;
     }
 
+    // Check whether email format is valid
+    public boolean isValidEmail(String email) {
+
+        String emailRegex =
+            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+
+        return email != null && email.matches(emailRegex);
+    }
+
     // Register a new user
     public boolean registerUser(String userID, String name,
                                 String email, String password,
@@ -39,6 +48,12 @@ public class UserManager {
                 || role == null || role.isBlank()) {
 
             System.out.println("Please fill in all required fields.");
+            return false;
+        }
+
+        // Validate email format
+        if (!isValidEmail(email)) {
+            System.out.println("Invalid email format.");
             return false;
         }
 
@@ -96,6 +111,12 @@ public class UserManager {
                 || email == null || email.isBlank()
                 || password == null || password.isBlank()
                 || role == null || role.isBlank()) {
+
+            return false;
+        }
+
+        // Validate email format
+        if (!isValidEmail(email)) {
             return false;
         }
 
@@ -109,6 +130,7 @@ public class UserManager {
 
             if (!"Individual".equalsIgnoreCase(donorType)
                     && !"Organisation".equalsIgnoreCase(donorType)) {
+
                 return false;
             }
 
@@ -119,6 +141,7 @@ public class UserManager {
             newUser = new Recipient(userID, name, email, password);
 
         } else {
+
             return false;
         }
 
@@ -139,6 +162,12 @@ public class UserManager {
             return null;
         }
 
+        // Validate email format
+        if (!isValidEmail(email)) {
+            System.out.println("Invalid email format.");
+            return null;
+        }
+
         for (int i = 0; i < userCount; i++) {
 
             if (users[i].getemail().equalsIgnoreCase(email)
@@ -154,17 +183,16 @@ public class UserManager {
         System.out.println("Invalid email or password.");
         return null;
     }
-    
-    //Get all registered users
-    public User[] getAllUsers(){
-        
+
+    // Get all registered users
+    public User[] getAllUsers() {
+
         User[] allUsers = new User[userCount];
 
-    for (int i = 0; i < userCount; i++) {
-        allUsers[i] = users[i];
-    }
+        for (int i = 0; i < userCount; i++) {
+            allUsers[i] = users[i];
+        }
 
-    return allUsers;
+        return allUsers;
     }
 }
-

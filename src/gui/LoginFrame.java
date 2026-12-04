@@ -99,6 +99,19 @@ public class LoginFrame extends JFrame {
         String email = emailField.getText().trim();
         String password = new String(passwordField.getPassword());
 
+        // Validate email format
+        if (!userManager.isValidEmail(email)) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Invalid email format. Please enter a valid email address (e.g. example@gmail.com).",
+                "Invalid Email",
+                JOptionPane.ERROR_MESSAGE
+            );
+
+            return;
+        }
+
         // ---- 1. Admin login (admin account is built-in, not in users.txt) ----
         Admin admin = adminManager.loginAdmin(email, password);
 
@@ -137,6 +150,7 @@ public class LoginFrame extends JFrame {
                         () -> new LoginFrame(userManager, adminManager,
                                 donationManager, requestManager, matcher)
                 ).setVisible(true);
+
                 dispose();
 
             } else if (role.equalsIgnoreCase("Admin")) {
@@ -177,6 +191,21 @@ public class LoginFrame extends JFrame {
         );
 
         if (email == null) return;
+
+        email = email.trim();
+
+        // Validate email format
+        if (!userManager.isValidEmail(email)) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Invalid email format. Please enter a valid email address (e.g. example@gmail.com).",
+                "Invalid Email",
+                JOptionPane.ERROR_MESSAGE
+            );
+
+            return;
+        }
 
         // Password input with hidden characters
         JPasswordField passwordInput = new JPasswordField();
@@ -250,7 +279,9 @@ public class LoginFrame extends JFrame {
 
             JOptionPane.showMessageDialog(
                 this,
-                "Registration failed. Please check your details."
+                "Registration failed. Please check your details.",
+                "Registration Failed",
+                JOptionPane.ERROR_MESSAGE
             );
         }
     }
