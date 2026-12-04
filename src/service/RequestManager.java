@@ -21,7 +21,7 @@ public class RequestManager {
 
     private DonationRequest[] requests = new DonationRequest[1000];
     private int count = 0;
-    private String fileName = "requests.txt";
+    private String fileName = "data/requests.txt";
     private boolean safeToSave = false;
     private DonationManager donationManager;
 

@@ -1,1 +1,1 @@
-Example
+R001|D004|recipient1|20|Pending

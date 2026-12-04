@@ -4,3 +4,4 @@ A001|Angel|Angel@test.com|123456|Donor|Individual
 D002|Donor1|donor@gmail.com|donor1234|Donor|Organisation
 
 
+recipient1|R001|r001@gmail.com|r001|Recipient|-
