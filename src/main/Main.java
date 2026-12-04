@@ -1,29 +1,40 @@
 package main;
 
-import gui.LoginFrame;
+import javax.swing.SwingUtilities;
+
 import service.UserManager;
+import service.AdminManager;
 import service.DonationManager;
 import service.RequestManager;
+import service.DonationMatcher;
 import service.FileManager;
+
+import gui.LoginFrame;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        // Create UserManager
-        UserManager userManager = new UserManager();
-        FileManager.loadUsers(userManager);
+        SwingUtilities.invokeLater(() -> {
 
-        // Create DonationManager
-        DonationManager donationManager = new DonationManager();
-        donationManager.loadDonations();
+            // Create managers
+            UserManager userManager = new UserManager();
+            AdminManager adminManager = new AdminManager();
+            DonationManager donationManager = new DonationManager();
+            RequestManager requestManager = new RequestManager();
 
-        // Create RequestManager
-        RequestManager requestManager = new RequestManager();
-        requestManager.setDonationManager(donationManager);
-        requestManager.loadRequests();
+            // Load existing data
+            FileManager.loadUsers(userManager);
+            donationManager.loadDonations();
+            requestManager.setDonationManager(donationManager);
+            requestManager.loadRequests();
 
-        // Open LoginFrame
-        new LoginFrame(userManager, donationManager, requestManager);
+            // Create Donation Matcher
+            DonationMatcher matcher = new DonationMatcher();
+
+            // Open Login Frame
+            new LoginFrame(userManager, adminManager,
+                    donationManager, requestManager, matcher);
+        });
     }
 }

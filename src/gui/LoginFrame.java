@@ -5,27 +5,34 @@ import java.awt.*;
 
 import model.User;
 import model.Donor;
-import model.Recipient;
+import model.Admin;
 import service.UserManager;
 import service.DonationManager;
 import service.RequestManager;
+import service.AdminManager;
+import service.DonationMatcher;
 
 public class LoginFrame extends JFrame {
-    
+
     private JTextField emailField;
     private JPasswordField passwordField;
 
     private UserManager userManager;
-    private DonationManager donationManager;   
+    private DonationManager donationManager;
     private RequestManager requestManager;
-    
-    public LoginFrame(UserManager userManager, DonationManager donationManager,
-                      RequestManager requestManager) {
+    private AdminManager adminManager;
+    private DonationMatcher matcher;
+
+    public LoginFrame(UserManager userManager, AdminManager adminManager,
+                      DonationManager donationManager,
+                      RequestManager requestManager, DonationMatcher matcher) {
 
         this.userManager = userManager;
+        this.adminManager = adminManager;
         this.donationManager = donationManager;
         this.requestManager = requestManager;
-        
+        this.matcher = matcher;
+
         // Window settings
         setTitle("FoodBridge - Login");
         setSize(400, 300);
@@ -90,13 +97,21 @@ public class LoginFrame extends JFrame {
     private void login() {
 
         String email = emailField.getText().trim();
+        String password = new String(passwordField.getPassword());
 
-        String password =
-            new String(passwordField.getPassword());
+        // ---- 1. Admin login (admin account is built-in, not in users.txt) ----
+        Admin admin = adminManager.loginAdmin(email, password);
 
-        // Check login details
-        User loggedInUser =
-            userManager.loginUser(email, password);
+        if (admin != null) {
+
+            new AdminFrame(admin, userManager, donationManager,
+                    requestManager, matcher);
+            dispose();
+            return;
+        }
+
+        // ---- 2. Normal Donor / Recipient login ----
+        User loggedInUser = userManager.loginUser(email, password);
 
         if (loggedInUser != null) {
 
@@ -108,19 +123,19 @@ public class LoginFrame extends JFrame {
                 + "\nRole: " + role
             );
 
-            // Role detection
             if (role.equalsIgnoreCase("Donor")) {
 
                 new DonorFrame((Donor) loggedInUser, donationManager);
                 dispose();
 
-            }else if (role.equalsIgnoreCase("Recipient")) {
+            } else if (role.equalsIgnoreCase("Recipient")) {
 
                 new RecipientFrame(
                         loggedInUser.getUserID(),
                         requestManager,
                         donationManager,
-                        () -> new LoginFrame(userManager, donationManager, requestManager)
+                        () -> new LoginFrame(userManager, adminManager,
+                                donationManager, requestManager, matcher)
                 ).setVisible(true);
                 dispose();
 
@@ -175,8 +190,7 @@ public class LoginFrame extends JFrame {
 
         if (result != JOptionPane.OK_OPTION) return;
 
-        String password =
-            new String(passwordInput.getPassword());
+        String password = new String(passwordInput.getPassword());
 
         // Select user role
         String[] roles = {"Donor", "Recipient"};

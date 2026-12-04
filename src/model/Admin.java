@@ -1,24 +1,40 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package model;
 
 public class Admin extends User {
-    
-    public Admin(String userID, String name,
-                 String email, String password){
-        
+
+    private String adminLevel;
+
+    // Full constructor (with admin level)
+    public Admin(String userID, String name, String email,
+                 String password, String adminLevel) {
+
         super(userID, name, email, password);
+        this.adminLevel = adminLevel;
     }
-    
+
+    // Convenience constructor (default admin level)
+    public Admin(String userID, String name, String email,
+                 String password) {
+
+        this(userID, name, email, password, "Super Admin");
+    }
+
+    public String getAdminLevel() {
+        return adminLevel;
+    }
+
+    public void setAdminLevel(String adminLevel) {
+        this.adminLevel = adminLevel;
+    }
+
     @Override
-    public String getRole(){
+    public String getRole() {
         return "Admin";
     }
-    
+
     @Override
-    public void displayUserInfo(){
+    public void displayUserInfo() {
         super.displayUserInfo();
+        System.out.println("Admin Level: " + adminLevel);
     }
 }
