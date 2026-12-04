@@ -220,7 +220,15 @@ public class RecipientFrame extends JFrame {
         bottom.add(refreshPanel, BorderLayout.NORTH);
         bottom.add(form, BorderLayout.CENTER);
         contentPanel.add(heading("Available Food"), BorderLayout.NORTH);
-        contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        if (foods.length == 0) {
+            JLabel noFood = new JLabel(
+                    "No food available at the moment. Please check again later.",JLabel.CENTER);
+            noFood.setFont(new Font("Arial", Font.BOLD, 18));
+            noFood.setForeground(Color.GRAY);
+            contentPanel.add(noFood, BorderLayout.CENTER);
+        } else {
+            contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        }
         contentPanel.add(bottom, BorderLayout.SOUTH);
         refreshContent();
     }
