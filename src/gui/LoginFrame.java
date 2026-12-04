@@ -4,9 +4,11 @@ import javax.swing.*;
 import java.awt.*;
 
 import model.User;
-import service.UserManager;
 import model.Donor;
+import model.Recipient;
+import service.UserManager;
 import service.DonationManager;
+import service.RequestManager;
 
 public class LoginFrame extends JFrame {
     
@@ -15,11 +17,14 @@ public class LoginFrame extends JFrame {
 
     private UserManager userManager;
     private DonationManager donationManager;   
+    private RequestManager requestManager;
     
-    public LoginFrame(UserManager userManager, DonationManager donationManager) {
+    public LoginFrame(UserManager userManager, DonationManager donationManager,
+                      RequestManager requestManager) {
 
         this.userManager = userManager;
         this.donationManager = donationManager;
+        this.requestManager = requestManager;
         
         // Window settings
         setTitle("FoodBridge - Login");
@@ -109,11 +114,15 @@ public class LoginFrame extends JFrame {
                 new DonorFrame((Donor) loggedInUser, donationManager);
                 dispose();
 
-            } else if (role.equalsIgnoreCase("Recipient")) {
+            }else if (role.equalsIgnoreCase("Recipient")) {
 
-                JOptionPane.showMessageDialog(
-                    this, "Recipient login successful!"
-                );
+                new RecipientFrame(
+                        loggedInUser.getUserID(),
+                        requestManager,
+                        donationManager,
+                        () -> new LoginFrame(userManager, donationManager, requestManager)
+                ).setVisible(true);
+                dispose();
 
             } else if (role.equalsIgnoreCase("Admin")) {
 
