@@ -48,23 +48,51 @@ public class RequestManager {
         count++;
     }
 
-    // Submit and save a request
+    // Submit a request and reserve food quantity
     public void submitRequest(String rcpt, String donation, int qty)
             throws InvalidRequestException {
+
         if (!safeToSave) {
             throw new InvalidRequestException("Request storage is not ready.");
         }
+
+        FoodDonation food = validateDonation(donation, qty);
+
+        int oldQuantity = food.getRemainingQuantity();
+        String oldStatus = food.getStatus();
+
         addRequest(rcpt, donation, qty);
+
+        if (!food.reduceQuantity(qty)) {
+            count--;
+            requests[count] = null;
+            throw new InvalidRequestException("Unable to reserve food quantity.");
+        }
+
+        updateDonationStatus(food);
+        if (!donationManager.saveDonations()) {
+            count--;
+            requests[count] = null;
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException("Unable to save donation.");
+        }
+
         if (!saveRequests()) {
             count--;
             requests[count] = null;
+
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+            restoreDonationFile();
             throw new InvalidRequestException("Unable to save request.");
         }
-
     }
 
     // Approve a pending request
-    public void approveRequest(String req) throws InvalidRequestException {
+    public void approveRequest(String req) 
+            throws InvalidRequestException {
         if (!safeToSave) {
             throw new InvalidRequestException("Request storage is not ready.");
         }
@@ -73,15 +101,41 @@ public class RequestManager {
             throw new InvalidRequestException("Request not found.");
         } else if (!requests[index].getStatus().equals("Pending")) {
             throw new InvalidRequestException("Request has already been processed.");
-        } else {
-            String donation = requests[index].getDonationId();
-            int qty = requests[index].getQuantity();
-            FoodDonation food = validateDonation(donation, qty);
-            if (!food.reduceQuantity(qty)) {
-                throw new InvalidRequestException("Unable to reduce donation quantity.");
+        } if (donationManager == null) {
+            throw new InvalidRequestException(
+                "DonationManager is not connected.");
+        }
+        String donation = requests[index].getDonationId();
+        FoodDonation food =donationManager.findDonationByID(donation);
+        if (food == null) {
+            throw new InvalidRequestException("Donation not found.");
+        }
+        try {
+            LocalDate expiry = LocalDate.parse(food.getExpiryDate());
+            if (expiry.isBefore(LocalDate.now())) {
+                throw new InvalidRequestException("Donation has expired.");
             }
-            requests[index].setStatus("Approved");
+        } catch (DateTimeParseException | NullPointerException e) {
+            throw new InvalidRequestException("Invalid donation expiry date.");
+        }
 
+        String oldStatus = food.getStatus();
+
+        requests[index].setStatus("Approved");
+
+        updateDonationStatus(food);
+        if (!donationManager.saveDonations()) {
+            requests[index].setStatus("Pending");
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException("Unable to save donation.");
+        }
+
+        if (!saveRequests()) {
+            requests[index].setStatus("Pending");
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException("Unable to approve request.");
         }
     }
 
@@ -96,11 +150,52 @@ public class RequestManager {
             throw new InvalidRequestException("Request not found.");
         } else if (!requests[index].getStatus().equals("Pending")) {
             throw new InvalidRequestException("Request has already been processed.");
-        } else {
-            requests[index].setStatus("Rejected");
+        } if (donationManager == null) {
+            throw new InvalidRequestException(
+                    "DonationManager is not connected.");
+        }
+        String donation = requests[index].getDonationId();
+        int qty = requests[index].getQuantity();
+        FoodDonation food =donationManager.findDonationByID(donation);
 
+        if (food == null) {
+            throw new InvalidRequestException(
+                    "Donation not found.");
+        }
+        if (qty > food.getQuantity() - food.getRemainingQuantity()) {
+            throw new InvalidRequestException(
+                    "Unable to restore reserved quantity.");
+        }
+
+        int oldQuantity = food.getRemainingQuantity();
+        String oldStatus = food.getStatus();
+
+        requests[index].setStatus("Rejected");
+
+        food.restoreQuantity(qty);
+
+        updateDonationStatus(food);
+        if (!donationManager.saveDonations()) {
+            requests[index].setStatus("Pending");
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+
+            restoreDonationFile();
+
+            throw new InvalidRequestException(
+                    "Unable to save donation.");
+        }
+
+        if (!saveRequests()) {
+            requests[index].setStatus("Pending");
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException(
+                    "Unable to reject request.");
         }
     }
+    
     // Cancel a pending request
     public void cancelRequest(String req, String rcpt)
             throws InvalidRequestException {
@@ -119,30 +214,57 @@ public class RequestManager {
 
         if (!requests[index].getStatus().equals("Pending")) {
             throw new InvalidRequestException("Only pending requests can be cancelled.");
-        }   
-
-        
-        DonationRequest cancelled = requests[index];
-
-        
-        for (int i = index; i < count - 1; i++) {
-            requests[i] = requests[i + 1];
         }
-
-        count--;
-        
-        requests[count] = null;
-
-        // Save the updated requests
-        if (!saveRequests()) {
+        if (donationManager == null) {
+            throw new InvalidRequestException("DonationManager is not connected.");
+       }
+       String donation = requests[index].getDonationId();
+       int qty = requests[index].getQuantity();
+       FoodDonation food =donationManager.findDonationByID(donation);
+       
+       if (food == null) {
+           throw new InvalidRequestException("Donation not found.");
+       }
+       if (qty > food.getQuantity() - food.getRemainingQuantity()) {
+           throw new InvalidRequestException("Unable to restore reserved quantity.");
+       }
+       DonationRequest cancelled = requests[index];
+       int oldQuantity = food.getRemainingQuantity();
+       String oldStatus = food.getStatus();
+       for (int i = index; i < count - 1; i++) {
+           requests[i] = requests[i + 1];
+       }
+       
+       count--;
+       requests[count] = null;
+       food.restoreQuantity(qty);
+       updateDonationStatus(food);
+        if (!donationManager.saveDonations()) {
             for (int i = count; i > index; i--) {
-                requests[i] = requests[i - 1];
+            requests[i] = requests[i - 1];
             }
-            
             requests[index] = cancelled;
             count++;
-            throw new InvalidRequestException("Unable to cancel request.");
+
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+
+            restoreDonationFile();
+
+            throw new InvalidRequestException("Unable to save donation.");
         }
+        
+       if (!saveRequests()) {
+           for (int i = count; i > index; i--) {
+               requests[i] = requests[i - 1];
+           }
+           requests[index] = cancelled;
+           count++;
+           food.setRemainingQuantity(oldQuantity);
+           food.setStatus(oldStatus);
+           restoreDonationFile();
+           throw new InvalidRequestException("Unable to cancel request.");
+       }
     }
 
     // Find the index of a request
@@ -213,6 +335,19 @@ public class RequestManager {
             }
         }
         return total;
+    }
+    
+    // Restore the original donation file if request saving fails
+    private void restoreDonationFile()
+            throws InvalidRequestException {
+
+        if (!donationManager.saveDonations()) {
+            safeToSave = false;
+
+            throw new InvalidRequestException(
+                    "Rollback failed. Please stop using the system "
+                    + "and check the data files.");
+        }
     }
     
     // Save requests to a text file
@@ -346,7 +481,42 @@ public class RequestManager {
                 || id.contains("\r")
                 || !id.equals(id.trim());
     }
+    
+    // Check whether a donation is associated with any request
+    public boolean hasRequestsForDonation(String donationId) {
+        if (!safeToSave) {
+            return true;
+        }
+        for (int i = 0; i < count; i++) {
+            if (requests[i].getDonationId().equals(donationId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // Check whether a donation has any pending requests
+    private boolean hasPendingRequests(String donationId) {
+        for (int i = 0; i < count; i++) {
+            if (requests[i].getDonationId().equals(donationId)
+                    && requests[i].getStatus().equals("Pending")) {
+                return true;
+            }
+        }
+        return false;
+    }
 
+    // Automatically update donation status
+    private void updateDonationStatus(FoodDonation food) {
+        if (hasPendingRequests(food.getDonationID())) {
+            food.setStatus("RESERVED");
+        } else if (food.getRemainingQuantity() == 0) {
+            food.setStatus("COMPLETED");
+        } else if (food.getRemainingQuantity() == food.getQuantity()) {
+            food.setStatus("AVAILABLE");
+        } else {
+            food.setStatus("RESERVED");
+        }
+    }
     // Check donation availability, quantity and expiry
     private FoodDonation validateDonation(String donation, int qty)
             throws InvalidRequestException {
