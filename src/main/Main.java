@@ -27,6 +27,7 @@ public class Main {
             FileManager.loadUsers(userManager);
             donationManager.loadDonations();
             requestManager.setDonationManager(donationManager);
+            donationManager.setRequestManager(requestManager);
             requestManager.loadRequests();
 
             // Create Donation Matcher

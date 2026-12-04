@@ -86,7 +86,8 @@ public class RequestManager {
     }
 
     // Reject a pending request
-    public void rejectRequest(String req) throws InvalidRequestException {
+    public void rejectRequest(String req) 
+            throws InvalidRequestException {
         if (!safeToSave) {
             throw new InvalidRequestException("Request storage is not ready.");
         }
@@ -98,6 +99,49 @@ public class RequestManager {
         } else {
             requests[index].setStatus("Rejected");
 
+        }
+    }
+    // Cancel a pending request
+    public void cancelRequest(String req, String rcpt)
+            throws InvalidRequestException {
+        if (!safeToSave) {
+            throw new InvalidRequestException("Request storage is not ready.");
+        }
+        
+        int index = searchRequest(req);
+        if (index == -1) {
+            throw new InvalidRequestException("Request not found.");
+        }
+
+        if (!requests[index].getRecipientId().equals(rcpt)) {
+            throw new InvalidRequestException("You can only cancel your own requests.");
+        }
+
+        if (!requests[index].getStatus().equals("Pending")) {
+            throw new InvalidRequestException("Only pending requests can be cancelled.");
+        }   
+
+        
+        DonationRequest cancelled = requests[index];
+
+        
+        for (int i = index; i < count - 1; i++) {
+            requests[i] = requests[i + 1];
+        }
+
+        count--;
+        
+        requests[count] = null;
+
+        // Save the updated requests
+        if (!saveRequests()) {
+            for (int i = count; i > index; i--) {
+                requests[i] = requests[i - 1];
+            }
+            
+            requests[index] = cancelled;
+            count++;
+            throw new InvalidRequestException("Unable to cancel request.");
         }
     }
 
