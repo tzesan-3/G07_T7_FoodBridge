@@ -13,7 +13,6 @@ import service.UserManager;
 import service.DonationManager;
 import service.RequestManager;
 import service.DonationMatcher;
-import service.FileManager;
 import service.AdminManager;
 import exception.InvalidRequestException;
 
@@ -26,6 +25,10 @@ public class AdminFrame extends JFrame {
     private final DonationMatcher matcher;
 
     private JTextArea outputArea;
+
+    // CardLayout components
+    private JPanel centerPanel;
+    private JPanel dashboardPanel;
 
     public AdminFrame(Admin admin,
                       UserManager userManager,
@@ -72,7 +75,7 @@ public class AdminFrame extends JFrame {
         add(header, BorderLayout.NORTH);
 
         // Sidebar
-        JPanel sidebar = new JPanel(new GridLayout(7, 1, 6, 6));
+        JPanel sidebar = new JPanel(new GridLayout(8, 1, 6, 6));
         sidebar.setPreferredSize(new Dimension(210, 0));
         sidebar.setBorder(BorderFactory.createEmptyBorder(15, 10, 15, 10));
 
@@ -82,6 +85,7 @@ public class AdminFrame extends JFrame {
         JButton requestsButton = new JButton("Manage Requests");
         JButton matchingButton = new JButton("AI Recommendations");
         JButton reportButton = new JButton("Save & Load Report");
+        JButton refreshButton = new JButton("Refresh Dashboard");
         JButton logoutButton = new JButton("Logout");
 
         sidebar.add(dashboardButton);
@@ -90,34 +94,67 @@ public class AdminFrame extends JFrame {
         sidebar.add(requestsButton);
         sidebar.add(matchingButton);
         sidebar.add(reportButton);
+        sidebar.add(refreshButton);
         sidebar.add(logoutButton);
 
         add(sidebar, BorderLayout.WEST);
 
-        // Main output area
+        // Main content area
+        centerPanel = new JPanel(new CardLayout());
+
         outputArea = new JTextArea();
         outputArea.setEditable(false);
         outputArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
         outputArea.setMargin(new Insets(15, 15, 15, 15));
 
         JScrollPane scrollPane = new JScrollPane(outputArea);
-        add(scrollPane, BorderLayout.CENTER);
+        centerPanel.add(scrollPane, "OUTPUT");
 
-        // Listeners
+        add(centerPanel, BorderLayout.CENTER);
+
+        // Sidebar listeners
         dashboardButton.addActionListener(e -> showDashboard());
-        usersButton.addActionListener(e -> showUsers());
-        donationsButton.addActionListener(e -> manageDonations());
-        requestsButton.addActionListener(e -> manageRequests());
-        matchingButton.addActionListener(e -> showRecommendations());
-        reportButton.addActionListener(e -> handleReportActions());
+
+        usersButton.addActionListener(e -> {
+            showOutputArea();
+            showUsers();
+        });
+
+        donationsButton.addActionListener(e -> {
+            showOutputArea();
+            manageDonations();
+        });
+
+        requestsButton.addActionListener(e -> {
+            showOutputArea();
+            manageRequests();
+        });
+
+        matchingButton.addActionListener(e -> {
+            showOutputArea();
+            showRecommendations();
+        });
+
+        reportButton.addActionListener(e -> {
+            showOutputArea();
+            handleReportActions();
+        });
+
+        refreshButton.addActionListener(e -> showDashboard());
+
         logoutButton.addActionListener(e -> logout());
 
         showDashboard();
     }
 
+    // Switch to normal output area
+    private void showOutputArea() {
+        CardLayout layout = (CardLayout) centerPanel.getLayout();
+        layout.show(centerPanel, "OUTPUT");
+    }
+
     // 1. Dashboard & Basic Statistics
     private void showDashboard() {
-        outputArea.setText("");
 
         FoodDonation[] donations = (donationManager != null)
                 ? donationManager.getAllDonations() : new FoodDonation[0];
@@ -131,11 +168,10 @@ public class AdminFrame extends JFrame {
         for (int i = 0; i < donations.length; i++) {
             FoodDonation d = donations[i];
 
-            if (d == null) {
-                continue;
-            }
+            if (d == null) continue;
 
             totalRemainingQty += d.getRemainingQuantity();
+
             String st = d.getStatus();
 
             if ("AVAILABLE".equalsIgnoreCase(st)) {
@@ -168,29 +204,63 @@ public class AdminFrame extends JFrame {
         String adminName = (admin != null && admin.getname() != null)
                 ? admin.getname() : "Admin";
 
-        outputArea.append("========================================================\n");
-        outputArea.append("                 FOODBRIDGE ADMIN DASHBOARD\n");
-        outputArea.append("========================================================\n\n");
-        outputArea.append("Welcome, " + adminName + "\n\n");
+        // Create dashboard panel
+        dashboardPanel = new JPanel(new GridLayout(1, 2, 15, 0));
+        dashboardPanel.setBorder(
+                BorderFactory.createEmptyBorder(20, 20, 20, 20)
+        );
 
-        outputArea.append("SYSTEM STATISTICS\n");
-        outputArea.append("--------------------------------------------------------\n");
-        outputArea.append("Registered Users:         " + users.length + "\n");
-        outputArea.append("Total Donations:          " + totalDonations + "\n");
-        outputArea.append("  - Available:            " + availableCount + "\n");
-        outputArea.append("  - Reserved:             " + reservedCount + "\n");
-        outputArea.append("  - Completed:            " + completedDonationCount + "\n");
-        outputArea.append("Total Remaining Quantity: " + totalRemainingQty + "\n\n");
+        // System Statistics
+        JTextArea systemStats = new JTextArea();
+        systemStats.setEditable(false);
+        systemStats.setFont(new Font("Monospaced", Font.PLAIN, 14));
+        systemStats.setMargin(new Insets(15, 15, 15, 15));
 
-        outputArea.append("REQUEST STATISTICS\n");
-        outputArea.append("--------------------------------------------------------\n");
-        outputArea.append("Total Requests:           " + totalRequests + "\n");
-        outputArea.append("  - Pending:              " + pendingRequests + "\n");
-        outputArea.append("  - Approved:             " + approvedRequests + "\n");
-        outputArea.append("  - Completed:            " + completedRequests + "\n");
-        outputArea.append("  - Rejected:             " + rejectedRequests + "\n\n");
+        systemStats.setText(
+                "SYSTEM STATISTICS\n\n"
+                + "Welcome, " + adminName + "\n\n"
+                + "Registered Users: " + users.length + "\n"
+                + "Total Donations: " + totalDonations + "\n\n"
+                + "Available Donations: " + availableCount + "\n"
+                + "Reserved Donations: " + reservedCount + "\n"
+                + "Completed Donations: " + completedDonationCount + "\n"
+                + "Remaining Quantity: " + totalRemainingQty
+        );
 
-        outputArea.append("Select a function from the sidebar.\n");
+        systemStats.setBorder(
+                BorderFactory.createTitledBorder("System Statistics")
+        );
+
+        // Request Statistics
+        JTextArea requestStats = new JTextArea();
+        requestStats.setEditable(false);
+        requestStats.setFont(new Font("Monospaced", Font.PLAIN, 14));
+        requestStats.setMargin(new Insets(15, 15, 15, 15));
+
+        requestStats.setText(
+                "REQUEST STATISTICS\n\n"
+                + "Total Requests: " + totalRequests + "\n\n"
+                + "Pending Requests: " + pendingRequests + "\n"
+                + "Approved Requests: " + approvedRequests + "\n"
+                + "Completed Requests: " + completedRequests + "\n"
+                + "Rejected Requests: " + rejectedRequests
+        );
+
+        requestStats.setBorder(
+                BorderFactory.createTitledBorder("Request Statistics")
+        );
+
+        dashboardPanel.add(new JScrollPane(systemStats));
+        dashboardPanel.add(new JScrollPane(requestStats));
+
+        // Add dashboard card
+        centerPanel.add(dashboardPanel, "DASHBOARD");
+
+        CardLayout layout = (CardLayout) centerPanel.getLayout();
+        layout.show(centerPanel, "DASHBOARD");
+
+        centerPanel.revalidate();
+        centerPanel.repaint();
     }
 
     // 2. View Users
@@ -211,9 +281,7 @@ public class AdminFrame extends JFrame {
         for (int i = 0; i < users.length; i++) {
             User u = users[i];
 
-            if (u == null) {
-                continue;
-            }
+            if (u == null) continue;
 
             outputArea.append((i + 1) + ". ID: " + u.getUserID()
                     + " | Name: " + u.getname()
@@ -270,9 +338,7 @@ public class AdminFrame extends JFrame {
             String donationID = JOptionPane.showInputDialog(
                     this, "Enter Donation ID:");
 
-            if (donationID == null || donationID.trim().isEmpty()) {
-                return;
-            }
+            if (donationID == null || donationID.trim().isEmpty()) return;
 
             FoodDonation donation = (donationManager != null)
                     ? donationManager.findDonationByID(donationID.trim())
@@ -288,9 +354,7 @@ public class AdminFrame extends JFrame {
             String donationID = JOptionPane.showInputDialog(
                     this, "Enter Donation ID to update status:");
 
-            if (donationID == null || donationID.trim().isEmpty()) {
-                return;
-            }
+            if (donationID == null || donationID.trim().isEmpty()) return;
 
             String trimmedId = donationID.trim();
 
@@ -369,16 +433,12 @@ public class AdminFrame extends JFrame {
             return;
         }
 
-        if (choice != 1) {
-            return;
-        }
+        if (choice != 1) return;
 
         String requestID = JOptionPane.showInputDialog(
                 this, "Enter Request ID:");
 
-        if (requestID == null || requestID.trim().isEmpty()) {
-            return;
-        }
+        if (requestID == null || requestID.trim().isEmpty()) return;
 
         String trimmedId = requestID.trim();
         DonationRequest request = requestManager.getRequest(trimmedId);
@@ -443,7 +503,7 @@ public class AdminFrame extends JFrame {
         outputArea.append("Status:       " + request.getStatus() + "\n");
     }
 
-    // 5. AI Recommendations Scree
+    // 5. AI Recommendations Screen
     private void showRecommendations() {
         if (matcher == null || donationManager == null) {
             JOptionPane.showMessageDialog(
@@ -479,9 +539,7 @@ public class AdminFrame extends JFrame {
                 JOptionPane.OK_CANCEL_OPTION
         );
 
-        if (result != JOptionPane.OK_OPTION) {
-            return;
-        }
+        if (result != JOptionPane.OK_OPTION) return;
 
         try {
             String category = (String) categoryBox.getSelectedItem();
@@ -527,9 +585,8 @@ public class AdminFrame extends JFrame {
 
             for (int i = 0; i < matches.length; i++) {
                 DonationMatcher.MatchResult match = matches[i];
-                if (match == null) {
-                    continue;
-                }
+
+                if (match == null) continue;
 
                 outputArea.append("========================================\n");
                 outputArea.append("RANK: #" + (i + 1) + "\n");
@@ -563,7 +620,7 @@ public class AdminFrame extends JFrame {
         }
     }
 
-    // 6. Save & Reload Summary Report
+    // 6. Save & Load Report
     private void handleReportActions() {
         String[] options = {
             "Generate & Save Report",
@@ -646,6 +703,7 @@ public class AdminFrame extends JFrame {
         }
     }
 
+    // 7. Logout
     private void logout() {
         int choice = JOptionPane.showConfirmDialog(
                 this,
