@@ -99,7 +99,7 @@ public class RecipientFrame extends JFrame {
     // ---------- Home dashboard ----------
     private int[] calculateRequestStatistics() {
         DonationRequest[] requests = requestManager.getRecipientRequests(recipientId);
-        int[] stats = {requests.length, 0, 0, 0};
+        int[] stats = {requests.length, 0, 0, 0, 0};
         for (int i = 0; i < requests.length; i++) {
             String status = requests[i].getStatus();
             if ("Pending".equals(status)) {
@@ -108,6 +108,8 @@ public class RecipientFrame extends JFrame {
                 stats[2]++;
             } else if ("Rejected".equals(status)) {
                 stats[3]++;
+            }else if ("Completed".equals(status)) {
+                stats[4]++;
             }
         }
         return stats;
@@ -134,12 +136,13 @@ public class RecipientFrame extends JFrame {
         welcome.setBackground(Color.WHITE);
         welcome.add(heading("My Request Overview"));
         welcome.add(new JLabel("Find available food and manage your requests."));
-        JPanel cards = new JPanel(new GridLayout(2, 2, 15, 15));
+        JPanel cards = new JPanel(new GridLayout(3, 2, 15, 15));
         cards.setBackground(Color.WHITE);
         cards.add(createStatisticCard("Total Requests", stats[0], Color.BLUE));
         cards.add(createStatisticCard("Pending", stats[1], Color.ORANGE));
         cards.add(createStatisticCard("Approved", stats[2], new Color(36, 130, 64)));
         cards.add(createStatisticCard("Rejected", stats[3], Color.RED));
+        cards.add(createStatisticCard("Completed", stats[4], new Color(0, 128, 128))); 
         contentPanel.add(welcome, BorderLayout.NORTH);
         contentPanel.add(cards, BorderLayout.CENTER);
         refreshContent();
@@ -273,12 +276,14 @@ public class RecipientFrame extends JFrame {
 
         JButton refresh = new JButton("Refresh");
         JButton cancel = new JButton("Cancel Request");
+        JButton complete = new JButton("Confirm Received");
 
         cancel.setEnabled(false);
+        complete.setEnabled(false);
 
         refresh.addActionListener(e -> showMyRequests());
 
-        // Enable cancellation only for pending requests
+        // Enable buttons based on the selected request status
         table.getSelectionModel().addListSelectionListener(e -> {
 
             if (e.getValueIsAdjusting()) return;
@@ -287,13 +292,16 @@ public class RecipientFrame extends JFrame {
             if (row >= 0) {
                 int index = table.convertRowIndexToModel(row);
 
-            cancel.setEnabled(
-                    "Pending".equals(requests[index].getStatus())
-            );
-        } else {
-            cancel.setEnabled(false);
-        }
-    });
+                String status = requests[index].getStatus();
+
+                cancel.setEnabled("Pending".equals(status));
+                complete.setEnabled("Approved".equals(status));
+
+            } else {
+                cancel.setEnabled(false);
+                complete.setEnabled(false);
+            }
+        });
     
         // Cancel the selected request
         cancel.addActionListener(e -> {
@@ -335,12 +343,56 @@ public class RecipientFrame extends JFrame {
                 }
             }
         });
+        
+        // Complete the selected approved request
+        complete.addActionListener(e -> {
+            int row = table.getSelectedRow();
+
+            if (row < 0) {
+                return;
+            }
+
+            int index = table.convertRowIndexToModel(row);
+            String requestId = requests[index].getRequestId();
+
+            int choice = JOptionPane.showConfirmDialog(
+                    this,
+                    "Have you received the food for request "
+                            + requestId + "?",
+                    "Confirm Food Received",
+                    JOptionPane.YES_NO_OPTION
+            );
+
+            if (choice == JOptionPane.YES_OPTION) {
+                try {
+                    requestManager.completeRequest(requestId, recipientId);
+
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Request completed successfully!"
+                    );
+
+                    showMyRequests();
+
+                } catch (InvalidRequestException ex) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            ex.getMessage(),
+                            "Completion Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+
+                    showMyRequests();
+                }
+            }
+        });
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
         bottom.add(refresh);
         bottom.add(cancel);
-
+        bottom.add(complete);
+        
         contentPanel.add(heading("My Requests"), BorderLayout.NORTH);
         contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         contentPanel.add(bottom, BorderLayout.SOUTH);

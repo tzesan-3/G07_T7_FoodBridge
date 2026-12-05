@@ -195,7 +195,38 @@ public class RequestManager {
                     "Unable to reject request.");
         }
     }
-    
+    // Complete an approved request
+    public void completeRequest(String req, String rcpt)
+            throws InvalidRequestException {
+
+        if (!safeToSave) {
+            throw new InvalidRequestException("Request storage is not ready.");
+        }
+
+        int index = searchRequest(req);
+
+        if (index == -1) {
+            throw new InvalidRequestException("Request not found.");
+        }
+
+        if (!requests[index].getRecipientId().equals(rcpt)) {
+            throw new InvalidRequestException(
+                    "You can only complete your own requests.");
+        }
+
+        if (!requests[index].getStatus().equals("Approved")) {
+            throw new InvalidRequestException(
+                    "Only approved requests can be completed.");
+        }
+
+        requests[index].setStatus("Completed");
+
+        if (!saveRequests()) {
+            requests[index].setStatus("Approved");
+            throw new InvalidRequestException(
+                    "Unable to complete request.");
+        }
+    }
     // Cancel a pending request
     public void cancelRequest(String req, String rcpt)
             throws InvalidRequestException {
@@ -413,7 +444,10 @@ public class RequestManager {
                             errorCount++;
                             continue;
                         }
-                        if (!data[4].equals("Pending") && !data[4].equals("Approved") && !data[4].equals("Rejected")) {
+                        if (!data[4].equals("Pending")
+                                && !data[4].equals("Approved")
+                                && !data[4].equals("Rejected")
+                                && !data[4].equals("Completed")) {
                             System.out.println("Invalid request status: " + line);
                             errorCount++;
                             continue;
