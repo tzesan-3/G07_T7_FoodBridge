@@ -168,7 +168,9 @@ public class AdminFrame extends JFrame {
         for (int i = 0; i < donations.length; i++) {
             FoodDonation d = donations[i];
 
-            if (d == null) continue;
+            if (d == null) {
+                continue;
+            }
 
             totalRemainingQty += d.getRemainingQuantity();
 
@@ -192,17 +194,25 @@ public class AdminFrame extends JFrame {
         int approvedRequests = (requestManager != null)
                 ? requestManager.countRequestsByStatus("Approved") : 0;
 
-        int completedRequests = (requestManager != null)
-                ? requestManager.countRequestsByStatus("Completed") : 0;
-
         int rejectedRequests = (requestManager != null)
                 ? requestManager.countRequestsByStatus("Rejected") : 0;
+        
+        int handedOverRequests = (requestManager != null)
+        ? requestManager.countRequestsByStatus("Handed Over") : 0;
+       
+        int completedRequests = (requestManager != null)
+                ? requestManager.countRequestsByStatus("Completed") : 0;
 
         User[] users = (userManager != null)
                 ? userManager.getAllUsers() : new User[0];
 
         String adminName = (admin != null && admin.getname() != null)
                 ? admin.getname() : "Admin";
+
+        // Remove old dashboard before creating a new one
+        if (dashboardPanel != null) {
+            centerPanel.remove(dashboardPanel);
+        }
 
         // Create dashboard panel
         dashboardPanel = new JPanel(new GridLayout(1, 2, 15, 0));
@@ -223,8 +233,8 @@ public class AdminFrame extends JFrame {
                 + "Total Donations: " + totalDonations + "\n\n"
                 + "Available Donations: " + availableCount + "\n"
                 + "Reserved Donations: " + reservedCount + "\n"
-                + "Completed Donations: " + completedDonationCount + "\n"
-                + "Remaining Quantity: " + totalRemainingQty
+                + "Fully Allocated Donations: " + completedDonationCount + "\n"
+                + "Unallocated Quantity: " + totalRemainingQty
         );
 
         systemStats.setBorder(
@@ -242,8 +252,9 @@ public class AdminFrame extends JFrame {
                 + "Total Requests: " + totalRequests + "\n\n"
                 + "Pending Requests: " + pendingRequests + "\n"
                 + "Approved Requests: " + approvedRequests + "\n"
-                + "Completed Requests: " + completedRequests + "\n"
-                + "Rejected Requests: " + rejectedRequests
+                + "Rejected Requests: " + rejectedRequests + "\n"
+                + "Handed Over Requests: " + handedOverRequests + "\n"
+                + "Completed Requests: " + completedRequests
         );
 
         requestStats.setBorder(
@@ -253,7 +264,6 @@ public class AdminFrame extends JFrame {
         dashboardPanel.add(new JScrollPane(systemStats));
         dashboardPanel.add(new JScrollPane(requestStats));
 
-        // Add dashboard card
         centerPanel.add(dashboardPanel, "DASHBOARD");
 
         CardLayout layout = (CardLayout) centerPanel.getLayout();
@@ -281,7 +291,9 @@ public class AdminFrame extends JFrame {
         for (int i = 0; i < users.length; i++) {
             User u = users[i];
 
-            if (u == null) continue;
+            if (u == null) {
+                continue;
+            }
 
             outputArea.append((i + 1) + ". ID: " + u.getUserID()
                     + " | Name: " + u.getname()
@@ -296,13 +308,12 @@ public class AdminFrame extends JFrame {
     private void manageDonations() {
         String[] options = {
             "List All Donations",
-            "Search by Donation ID",
-            "Update Donation Status"
+            "Search by Donation ID"
         };
 
         int choice = JOptionPane.showOptionDialog(
                 this,
-                "Choose a donation action:",
+                "Choose a donation action. Status is updated automatically.",
                 "Manage Donations",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -338,7 +349,9 @@ public class AdminFrame extends JFrame {
             String donationID = JOptionPane.showInputDialog(
                     this, "Enter Donation ID:");
 
-            if (donationID == null || donationID.trim().isEmpty()) return;
+            if (donationID == null || donationID.trim().isEmpty()) {
+                return;
+            }
 
             FoodDonation donation = (donationManager != null)
                     ? donationManager.findDonationByID(donationID.trim())
@@ -349,50 +362,17 @@ public class AdminFrame extends JFrame {
             outputArea.append(donation == null
                     ? "Donation not found.\n"
                     : donation.toString() + "\n");
-
-        } else if (choice == 2) {
-            String donationID = JOptionPane.showInputDialog(
-                    this, "Enter Donation ID to update status:");
-
-            if (donationID == null || donationID.trim().isEmpty()) return;
-
-            String trimmedId = donationID.trim();
-
-            FoodDonation donation = (donationManager != null)
-                    ? donationManager.findDonationByID(trimmedId)
-                    : null;
-
-            if (donation == null) {
-                JOptionPane.showMessageDialog(this, "Donation not found.");
-                return;
-            }
-
-            String[] statuses = {"AVAILABLE", "RESERVED", "COMPLETED"};
-
-            String newStatus = (String) JOptionPane.showInputDialog(
-                    this,
-                    "Current Status: " + donation.getStatus()
-                            + "\nSelect new status:",
-                    "Update Donation Status",
-                    JOptionPane.PLAIN_MESSAGE,
-                    null,
-                    statuses,
-                    donation.getStatus()
-            );
-
-            if (newStatus != null) {
-                donation.setStatus(newStatus);
-                donationManager.saveDonations();
-
-                outputArea.setText("");
-                outputArea.append("========== UPDATED DONATION ==========\n\n");
-                outputArea.append(donation.toString() + "\n");
-            }
         }
     }
 
     // 4. Manage Requests
     private void manageRequests() {
+
+        if (requestManager == null) {
+            outputArea.setText("Request Manager is not available.\n");
+            return;
+        }
+
         String[] options = {
             "List All Requests",
             "Approve / Reject by ID"
@@ -406,12 +386,11 @@ public class AdminFrame extends JFrame {
                 JOptionPane.QUESTION_MESSAGE,
                 null,
                 options,
-                options[1]
+                options[0]
         );
 
         if (choice == 0) {
-            DonationRequest[] requests = (requestManager != null)
-                    ? requestManager.getAllRequests() : new DonationRequest[0];
+            DonationRequest[] requests = requestManager.getAllRequests();
 
             outputArea.setText("");
             outputArea.append("========================================================\n");
@@ -433,12 +412,16 @@ public class AdminFrame extends JFrame {
             return;
         }
 
-        if (choice != 1) return;
+        if (choice != 1) {
+            return;
+        }
 
         String requestID = JOptionPane.showInputDialog(
                 this, "Enter Request ID:");
 
-        if (requestID == null || requestID.trim().isEmpty()) return;
+        if (requestID == null || requestID.trim().isEmpty()) {
+            return;
+        }
 
         String trimmedId = requestID.trim();
         DonationRequest request = requestManager.getRequest(trimmedId);
@@ -452,8 +435,9 @@ public class AdminFrame extends JFrame {
 
         renderRequestDetails(request);
 
+        // Only Pending requests can be approved or rejected
         if (!"Pending".equalsIgnoreCase(request.getStatus())) {
-            outputArea.append("\nThis request has already been processed.\n");
+            outputArea.append("\nOnly Pending requests can be approved or rejected.\n");
             return;
         }
 
@@ -466,9 +450,10 @@ public class AdminFrame extends JFrame {
 
         try {
             if (action == JOptionPane.YES_OPTION) {
+
                 requestManager.approveRequest(trimmedId);
-                requestManager.saveRequests();
-                donationManager.saveDonations();
+
+                boolean requestSaved = requestManager.saveRequests();
 
                 DonationRequest updated = requestManager.getRequest(trimmedId);
 
@@ -476,15 +461,25 @@ public class AdminFrame extends JFrame {
                 renderRequestDetails(updated != null ? updated : request);
                 outputArea.append("\nRequest approved.\n");
 
+                if (!requestSaved) {
+                    outputArea.append("Warning: Request data could not be saved.\n");
+                }
+
             } else if (action == JOptionPane.NO_OPTION) {
+
                 requestManager.rejectRequest(trimmedId);
-                requestManager.saveRequests();
+
+                boolean requestSaved = requestManager.saveRequests();
 
                 DonationRequest updated = requestManager.getRequest(trimmedId);
 
                 outputArea.setText("");
                 renderRequestDetails(updated != null ? updated : request);
                 outputArea.append("\nRequest rejected.\n");
+
+                if (!requestSaved) {
+                    outputArea.append("Warning: Request data could not be saved.\n");
+                }
 
             } else {
                 outputArea.append("\nNo changes made.\n");
@@ -539,7 +534,9 @@ public class AdminFrame extends JFrame {
                 JOptionPane.OK_CANCEL_OPTION
         );
 
-        if (result != JOptionPane.OK_OPTION) return;
+        if (result != JOptionPane.OK_OPTION) {
+            return;
+        }
 
         try {
             String category = (String) categoryBox.getSelectedItem();
@@ -586,7 +583,9 @@ public class AdminFrame extends JFrame {
             for (int i = 0; i < matches.length; i++) {
                 DonationMatcher.MatchResult match = matches[i];
 
-                if (match == null) continue;
+                if (match == null) {
+                    continue;
+                }
 
                 outputArea.append("========================================\n");
                 outputArea.append("RANK: #" + (i + 1) + "\n");
@@ -656,22 +655,36 @@ public class AdminFrame extends JFrame {
             String adminName = (admin != null && admin.getname() != null)
                     ? admin.getname() : "Admin";
 
+            int totalRequests = (requestManager != null)
+                    ? requestManager.getRequestCount() : 0;
+
+            int pendingRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Pending") : 0;
+
+            int approvedRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Approved") : 0;
+
+            int rejectedRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Rejected") : 0;
+            
+            int handedOverRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Handed Over") : 0;
+
+            int completedRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Completed") : 0;
+
             String report = "FOODBRIDGE ADMIN SUMMARY REPORT\n"
                     + "========================================================\n"
-                    + "Generated by:        " + adminName + "\n"
-                    + "Total Users:         " + userCount + "\n"
-                    + "Total Donations:     " + donations.length + "\n"
-                    + "Remaining Quantity:  " + totalRemainingQty + "\n"
-                    + "Total Requests:      "
-                    + (requestManager != null ? requestManager.getRequestCount() : 0) + "\n"
-                    + "Pending Requests:    "
-                    + (requestManager != null ? requestManager.countRequestsByStatus("Pending") : 0) + "\n"
-                    + "Approved Requests:   "
-                    + (requestManager != null ? requestManager.countRequestsByStatus("Approved") : 0) + "\n"
-                    + "Completed Requests:  "
-                    + (requestManager != null ? requestManager.countRequestsByStatus("Completed") : 0) + "\n"
-                    + "Rejected Requests:   "
-                    + (requestManager != null ? requestManager.countRequestsByStatus("Rejected") : 0) + "\n"
+                    + "Generated by:         " + adminName + "\n"
+                    + "Total Users:          " + userCount + "\n"
+                    + "Total Donations:      " + donations.length + "\n"
+                    + "Unallocated Quantity: " + totalRemainingQty + "\n"
+                    + "Total Requests:       " + totalRequests + "\n"
+                    + "Pending Requests:     " + pendingRequests + "\n"
+                    + "Approved Requests:    " + approvedRequests + "\n"
+                    + "Rejected Requests:    " + rejectedRequests + "\n"
+                    + "Handed Over Requests: " + handedOverRequests + "\n"
+                    + "Completed Requests:   " + completedRequests + "\n"
                     + "========================================================\n";
 
             try {
