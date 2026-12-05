@@ -112,7 +112,7 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        // ---- 1. Admin login (admin account is built-in, not in users.txt) ----
+        // Admin login
         Admin admin = adminManager.loginAdmin(email, password);
 
         if (admin != null) {
@@ -123,7 +123,7 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        // ---- 2. Normal Donor / Recipient login ----
+        // Normal Donor / Recipient login
         User loggedInUser = userManager.loginUser(email, password);
 
         if (loggedInUser != null) {
@@ -174,18 +174,14 @@ public class LoginFrame extends JFrame {
     // Registration method
     private void register() {
 
-        String userID = JOptionPane.showInputDialog(
-            this, "Enter your User ID:"
-        );
-
-        if (userID == null) return;
-
+        // Enter name
         String name = JOptionPane.showInputDialog(
             this, "Enter your name:"
         );
 
         if (name == null) return;
 
+        // Enter email
         String email = JOptionPane.showInputDialog(
             this, "Enter your email:"
         );
@@ -258,9 +254,8 @@ public class LoginFrame extends JFrame {
             if (donorType == null) return;
         }
 
-        // Register user using UserManager
+        // Register user using automatic User ID generation
         boolean success = userManager.registerUser(
-            userID,
             name,
             email,
             password,
@@ -270,9 +265,23 @@ public class LoginFrame extends JFrame {
 
         if (success) {
 
+            // Find the newly registered user
+            User[] allUsers = userManager.getAllUsers();
+            String newUserID = "";
+
+            for (User user : allUsers) {
+
+                if (user.getemail().equalsIgnoreCase(email)) {
+                    newUserID = user.getUserID();
+                    break;
+                }
+            }
+
             JOptionPane.showMessageDialog(
                 this,
-                "Registration successful! You can now login."
+                "Registration successful!\n"
+                + "Your User ID is: " + newUserID
+                + "\nYou can now login."
             );
 
         } else {

@@ -36,13 +36,34 @@ public class UserManager {
         return email != null && email.matches(emailRegex);
     }
 
+    // Generate User ID automatically
+    private String generateUserID() {
+
+        int maxID = 0;
+
+        for (int i = 0; i < userCount; i++) {
+
+            String id = users[i].getUserID();
+
+            if (id != null && id.matches("U\\d+")) {
+
+                int number = Integer.parseInt(id.substring(1));
+
+                if (number > maxID) {
+                    maxID = number;
+                }
+            }
+        }
+
+        return String.format("U%03d", maxID + 1);
+    }
+
     // Register a new user
-    public boolean registerUser(String userID, String name,
+    public boolean registerUser(String name,
                                 String email, String password,
                                 String role, String donorType) {
 
-        if (userID == null || userID.isBlank()
-                || name == null || name.isBlank()
+        if (name == null || name.isBlank()
                 || email == null || email.isBlank()
                 || password == null || password.isBlank()
                 || role == null || role.isBlank()) {
@@ -57,15 +78,20 @@ public class UserManager {
             return false;
         }
 
+        // Check duplicate email
         if (isEmailRegistered(email)) {
             System.out.println("Email is already registered.");
             return false;
         }
 
+        // Check user limit
         if (userCount >= users.length) {
             System.out.println("Registration is unavailable. User limit reached.");
             return false;
         }
+
+        // Generate User ID automatically
+        String userID = generateUserID();
 
         User newUser;
 
@@ -98,6 +124,8 @@ public class UserManager {
         FileManager.saveUser(newUser);
 
         System.out.println("Registration successful!");
+        System.out.println("Your User ID is: " + userID);
+
         return true;
     }
 
