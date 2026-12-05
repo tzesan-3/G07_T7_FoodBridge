@@ -220,7 +220,15 @@ public class RecipientFrame extends JFrame {
         bottom.add(refreshPanel, BorderLayout.NORTH);
         bottom.add(form, BorderLayout.CENTER);
         contentPanel.add(heading("Available Food"), BorderLayout.NORTH);
-        contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        if (foods.length == 0) {
+            JLabel noFood = new JLabel(
+                    "No food available at the moment. Please check again later.",JLabel.CENTER);
+            noFood.setFont(new Font("Arial", Font.BOLD, 18));
+            noFood.setForeground(Color.GRAY);
+            contentPanel.add(noFood, BorderLayout.CENTER);
+        } else {
+            contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        }
         contentPanel.add(bottom, BorderLayout.SOUTH);
         refreshContent();
     }
@@ -244,22 +252,99 @@ public class RecipientFrame extends JFrame {
     // ---------- My Requests screen ----------
     private void showMyRequests() {
         contentPanel.removeAll();
-        DonationRequest[] requests = requestManager.getRecipientRequests(recipientId);
-        String[] columns = {"Request ID", "Donation ID", "Quantity", "Status"};
+        DonationRequest[] requests =
+            requestManager.getRecipientRequests(recipientId);
+        
+        String[] columns = {
+        "Request ID", "Donation ID", "Quantity", "Status"
+    };
+        
         Object[][] data = new Object[requests.length][columns.length];
+
         for (int i = 0; i < requests.length; i++) {
             data[i][0] = requests[i].getRequestId();
             data[i][1] = requests[i].getDonationId();
             data[i][2] = requests[i].getQuantity();
             data[i][3] = requests[i].getStatus();
         }
+
+        JTable table = createReadOnlyTable(data, columns);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
         JButton refresh = new JButton("Refresh");
+        JButton cancel = new JButton("Cancel Request");
+
+        cancel.setEnabled(false);
+
         refresh.addActionListener(e -> showMyRequests());
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(refresh, BorderLayout.EAST);
+
+        // Enable cancellation only for pending requests
+        table.getSelectionModel().addListSelectionListener(e -> {
+
+            if (e.getValueIsAdjusting()) return;
+            int row = table.getSelectedRow();
+
+            if (row >= 0) {
+                int index = table.convertRowIndexToModel(row);
+
+            cancel.setEnabled(
+                    "Pending".equals(requests[index].getStatus())
+            );
+        } else {
+            cancel.setEnabled(false);
+        }
+    });
+    
+        // Cancel the selected request
+        cancel.addActionListener(e -> {
+            int row = table.getSelectedRow();
+            if (row < 0) {
+            return;
+            }
+            int index = table.convertRowIndexToModel(row);
+            String requestId = requests[index].getRequestId();
+
+            int choice = JOptionPane.showConfirmDialog(
+                    this,
+                    "Are you sure you want to cancel request " 
+                            + requestId + "?",
+                    "Cancel Request",
+                    JOptionPane.YES_NO_OPTION
+            );
+
+            if (choice == JOptionPane.YES_OPTION) {
+                try {
+                    requestManager.cancelRequest(requestId, recipientId);
+
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Request cancelled successfully!"
+                    );
+
+                    showMyRequests();
+
+                } catch (InvalidRequestException ex) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            ex.getMessage(),
+                            "Cancellation Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+
+                    showMyRequests();
+                }
+            }
+        });
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+
+        bottom.add(refresh);
+        bottom.add(cancel);
+
         contentPanel.add(heading("My Requests"), BorderLayout.NORTH);
-        contentPanel.add(new JScrollPane(createReadOnlyTable(data, columns)), BorderLayout.CENTER);
+        contentPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         contentPanel.add(bottom, BorderLayout.SOUTH);
+
         refreshContent();
     }
 

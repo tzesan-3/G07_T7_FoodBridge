@@ -105,7 +105,7 @@ public class AdminFrame extends JFrame {
         donationsButton.addActionListener(e -> manageDonations());
         requestsButton.addActionListener(e -> manageRequests());
         matchingButton.addActionListener(e -> showRecommendations());
-        //reportButton.addActionListener(e -> handleReportActions());
+        reportButton.addActionListener(e -> handleReportActions());
         logoutButton.addActionListener(e -> logout());
 
         showDashboard();
@@ -533,15 +533,23 @@ public class AdminFrame extends JFrame {
     } 
 
     private void logout() {
-        int choice = JOptionPane.showConfirmDialog(
-                this,
-                "Are you sure you want to logout?",
-                "Logout",
-                JOptionPane.YES_NO_OPTION
+    int choice = JOptionPane.showConfirmDialog(
+            this,
+            "Are you sure you want to logout?",
+            "Logout",
+            JOptionPane.YES_NO_OPTION
+    );
+
+    if (choice == JOptionPane.YES_OPTION) {
+        new LoginFrame(
+                userManager,
+                new AdminManager(),
+                donationManager,
+                requestManager,
+                matcher
         );
 
-        if (choice == JOptionPane.YES_OPTION) {
-            dispose();
-        }
+        dispose();
     }
+}
 }
