@@ -13,29 +13,58 @@ public class FoodDonation {
             DateTimeFormatter.ofPattern("dd-MM-uuuu")
                     .withResolverStyle(java.time.format.ResolverStyle.STRICT);
     
-    private String donationID;      
-    private String donorID;         
-    private String foodName;        
-    private String category;        
-    private int quantity;           
-    private int remainingQuantity; 
-    private String expiryDate;      
-    private String location;        
-    private String status;          // AVAILABLE, RESERVED, COMPLETED
+    private String donationID;
+    private String donorID;
+    private String foodName;
+    private String category;
+    private int quantity;
+    private int remainingQuantity;
+    private String expiryDate;
+    private String location;
+    private String status;          // AVAILABLE, RESERVED, COMPLETED, EXPIRED
+    private String description;     // optional details about the food (D3)
 
     public FoodDonation(String donationID, String donorID, String foodName,
                         String category, int quantity, String expiryDate,
-                        String location) 
+                        String location)
+    {
+        this(donationID, donorID, foodName, category, quantity,
+                expiryDate, location, "");
+    }
+
+    // Full constructor with description (D3)
+    public FoodDonation(String donationID, String donorID, String foodName,
+                        String category, int quantity, String expiryDate,
+                        String location, String description)
     {
         this.donationID = donationID;
         this.donorID = donorID;
         this.foodName = foodName;
         this.category = category;
         this.quantity = quantity;
-        this.remainingQuantity = quantity;  
+        this.remainingQuantity = quantity;
         this.expiryDate = expiryDate;
         this.location = location;
+        this.description = description == null ? "" : description;
         this.status = "AVAILABLE";
+    }
+
+    // Rebuild a donation loaded from the file (donations.txt)
+    public FoodDonation(String donationID, String donorID, String foodName,
+                        String category, int quantity, int remainingQuantity,
+                        String expiryDate, String location, String status,
+                        String description)
+    {
+        this.donationID = donationID;
+        this.donorID = donorID;
+        this.foodName = foodName;
+        this.category = category;
+        this.quantity = quantity;
+        this.remainingQuantity = remainingQuantity;
+        this.expiryDate = expiryDate;
+        this.location = location;
+        this.status = status;
+        this.description = description == null ? "" : description;
     }
 
     public String getDonationID(){ 
@@ -62,22 +91,37 @@ public class FoodDonation {
     public String getLocation(){ 
         return location; 
     }
-    public String getStatus(){ 
-        return status; 
+    public String getStatus(){
+        return status;
+    }
+    public String getDescription(){
+        return description;
     }
 
     // ---------- Setters (for editing a listing) ----------
-    public void setFoodName(String foodName){ 
-        this.foodName = foodName; 
+    public void setFoodName(String foodName){
+        this.foodName = foodName;
     }
-    public void setCategory(String category){ 
-        this.category = category; 
+    public void setCategory(String category){
+        this.category = category;
     }
-    public void setExpiryDate(String expiryDate) { 
-        this.expiryDate = expiryDate; 
+    public void setExpiryDate(String expiryDate) {
+        this.expiryDate = expiryDate;
     }
-    public void setLocation(String location){ 
-        this.location = location; 
+    public void setLocation(String location){
+        this.location = location;
+    }
+    public void setDescription(String description) {
+        // pipes are not allowed because they break the file format
+        if (description == null) {
+            this.description = "";
+        } else {
+            this.description = description
+                    .replace("|", "/")
+                    .replace("\n", " ")
+                    .replace("\r", " ")
+                    .trim();
+        }
     }
 
     public void setRemainingQuantity(int remainingQuantity) {
@@ -149,17 +193,20 @@ public class FoodDonation {
         return "GREEN";        // more than 3 days left
     }
 
+    // File format (10 fields):
+    // donationID|donorID|foodName|category|quantity|remaining|expiry|location|status|description
     public String toFileString() {
         return donationID + "|" + donorID + "|" + foodName + "|" + category + "|"
                 + quantity + "|" + remainingQuantity + "|" + expiryDate + "|"
-                + location + "|" + status;
+                + location + "|" + status + "|" + description;
     }
 
     @Override
     public String toString() {
         return donationID + " | " + foodName + " (" + category + ") | Qty: "
                 + remainingQuantity + "/" + quantity + " | Expiry: " + expiryDate
-                + " | " + location + " | " + status;
+                + " | " + location + " | " + status
+                + (description.isEmpty() ? "" : " | " + description);
     }
 }
 

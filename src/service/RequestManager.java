@@ -22,6 +22,7 @@ public class RequestManager {
     private boolean safeToSave = false;
     private DonationManager donationManager;
     private NotificationManager notificationManager;
+    private CollectionManager collectionManager;
 
     public void setDonationManager(DonationManager manager) {
         donationManager = manager;
@@ -30,6 +31,11 @@ public class RequestManager {
     // Set by Main so request events create notifications
     public void setNotificationManager(NotificationManager manager) {
         notificationManager = manager;
+    }
+
+    // Set by Main so new requests get a collection booking (D4)
+    public void setCollectionManager(CollectionManager manager) {
+        collectionManager = manager;
     }
 
     // Fire a notification if the manager is wired; never breaks the flow
@@ -114,6 +120,12 @@ public class RequestManager {
         fireNotification(food.getDonorID(), Notification.NEW_REQUEST,
                 "Recipient " + rcpt + " requested " + qty + " units of "
                         + food.getFoodName() + " (" + donation + ").");
+
+        // Create the collection booking at stage RESERVED (D4)
+        if (collectionManager != null) {
+            collectionManager.createBooking(
+                    requests[count - 1].getRequestId(), food.getLocation());
+        }
     }
 
     // Complete an approved request
@@ -236,6 +248,11 @@ public class RequestManager {
                    "Recipient " + rcpt + " cancelled their request for "
                            + qty + " units of " + food.getFoodName()
                            + " (" + cancelled.getRequestId() + ").");
+
+           // Remove the collection booking as well (D4)
+           if (collectionManager != null) {
+               collectionManager.removeBooking(cancelled.getRequestId());
+           }
     }
 
     // Find the index of a request

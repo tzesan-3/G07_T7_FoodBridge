@@ -13,6 +13,7 @@ import service.FeedbackManager;
 import service.AnnouncementManager;
 import service.AdminStatsManager;
 import service.GeminiService;
+import service.CollectionManager;
 
 import gui.LoginFrame;
 
@@ -33,6 +34,7 @@ public class Main {
             AdminStatsManager statsManager = new AdminStatsManager(
                     donationManager, requestManager, userManager);
             GeminiService geminiService = new GeminiService();
+            CollectionManager collectionManager = new CollectionManager();
 
             // Load existing data
             FileManager.loadUsers(userManager);
@@ -43,6 +45,13 @@ public class Main {
             requestManager.setNotificationManager(notificationManager);
             donationManager.setNotificationManager(notificationManager);
             announcementManager.setNotificationManager(notificationManager);
+
+            // Collection bookings (D4)
+            collectionManager.setRequestManager(requestManager);
+            collectionManager.setDonationManager(donationManager);
+            collectionManager.setUserManager(userManager);
+            collectionManager.setNotificationManager(notificationManager);
+            requestManager.setCollectionManager(collectionManager);
 
             // Mark past-expiry donations as EXPIRED on startup
             // and notify their donors

@@ -258,6 +258,58 @@ public class AnnouncementManager {
         return true;
     }
 
+    // ---------- Donor: "I can donate" flow (D5) ----------
+
+    // Validate that a donor may respond to an announcement: it must be
+    // OPEN and the donor must not be the poster themselves.
+    // Returns the announcement, or throws with the reason.
+    public FoodAnnouncement validateDonationIntent(String annID, String donorID)
+            throws IllegalArgumentException {
+
+        FoodAnnouncement ann = findAnnouncementByID(annID);
+        if (ann == null) {
+            throw new IllegalArgumentException("Announcement not found.");
+        }
+        if (!FoodAnnouncement.OPEN.equals(ann.getStatus())) {
+            throw new IllegalArgumentException(
+                    "This community request is no longer open.");
+        }
+        if (ann.getRecipientID().equals(donorID)) {
+            throw new IllegalArgumentException(
+                    "You cannot donate to your own community request.");
+        }
+        return ann;
+    }
+
+    // Called after the donor's donation (created from this announcement)
+    // is successfully saved: marks the announcement FULFILLED and
+    // notifies the recipient with the donation details.
+    public boolean respondWithDonation(String annID, String donorID,
+                                       String donationID, int quantityDonated) {
+        int index = findIndex(annID);
+        if (index == -1) {
+            return false;
+        }
+        FoodAnnouncement ann = announcements[index];
+        if (!FoodAnnouncement.OPEN.equals(ann.getStatus())) {
+            return false;
+        }
+
+        ann.setStatus(FoodAnnouncement.FULFILLED);
+        saveAnnouncements();
+
+        if (notificationManager != null) {
+            notificationManager.notify(ann.getRecipientID(),
+                    Notification.APPROVED,
+                    "Donor " + donorID + " donated " + quantityDonated
+                            + " units of " + ann.getFoodName()
+                            + " for your request (" + annID
+                            + ", donation " + donationID
+                            + "). Please arrange collection.");
+        }
+        return true;
+    }
+
     public int getAnnouncementCount() {
         return count;
     }
