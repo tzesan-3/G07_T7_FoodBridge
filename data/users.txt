@@ -1,5 +1,6 @@
-U001|Sweet Bakery|sweet@test.com|123456|Donor|Organisation
-U002|Ali|ali@test.com|123456|Donor|Individual
-U003|Food Bank KL|foodbank@test.com|123456|Recipient|Charity
-U004|Pertubuhan PJ|ngo@test.com|123456|Recipient|Charity
-U005|Community Shah Alam|csa@test.com|123456|Recipient|-
+U001|Sweet Bakery|sweet@test.com|123456|Donor|Organisation|||||
+U002|Ali|ali@test.com|123456|Donor|Individual|||||
+U003|Food Bank KL|foodbank@test.com|123456|Recipient|-|||||
+U004|Pertubuhan PJ|ngo@test.com|123456|Recipient|-|||||
+U005|Community Shah Alam|csa@test.com|123456|Recipient|-|||||
+U006|Oyoshi|oyoshi@test.com|oyoshi|Donor|Individual||||

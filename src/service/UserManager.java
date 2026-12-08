@@ -129,10 +129,20 @@ public class UserManager {
         return true;
     }
 
-    // Add user loaded from users.txt
+    // Add user loaded from users.txt (6-field old format or 10-field new format)
     public boolean addUserFromFile(String userID, String name,
                                    String email, String password,
                                    String role, String donorType) {
+        return addUserFromFile(userID, name, email, password, role, donorType,
+                "", "", "", "");
+    }
+
+    // Add user loaded from users.txt with profile fields (A5)
+    public boolean addUserFromFile(String userID, String name,
+                                   String email, String password,
+                                   String role, String donorType,
+                                   String phone, String preferredArea,
+                                   String aboutMe, String profilePic) {
 
         if (userID == null || userID.isBlank()
                 || name == null || name.isBlank()
@@ -173,11 +183,47 @@ public class UserManager {
             return false;
         }
 
+        newUser.updateProfile(phone, preferredArea, aboutMe, profilePic);
+
         users[userCount] = newUser;
         userCount++;
 
         // Do not save again because user is already in the file
         return true;
+    }
+
+    // Update a user's profile fields and rewrite users.txt (A5)
+    public boolean updateProfile(String userID, String phone,
+                                 String preferredArea, String aboutMe,
+                                 String profilePic) {
+
+        for (int i = 0; i < userCount; i++) {
+
+            if (users[i].getUserID().equals(userID)) {
+
+                users[i].updateProfile(phone, preferredArea, aboutMe, profilePic);
+                return rewriteUsersFile();
+            }
+        }
+        return false;
+    }
+
+    // Rewrite the whole users.txt from memory
+    private boolean rewriteUsersFile() {
+
+        try (java.io.BufferedWriter writer = new java.io.BufferedWriter(
+                new java.io.FileWriter("data/users.txt"))) {
+
+            for (int i = 0; i < userCount; i++) {
+                writer.write(users[i].toFileString());
+                writer.newLine();
+            }
+            return true;
+
+        } catch (java.io.IOException e) {
+            System.out.println("Error saving users: " + e.getMessage());
+            return false;
+        }
     }
 
     // Login user
@@ -222,5 +268,43 @@ public class UserManager {
         }
 
         return allUsers;
+    }
+
+    // ---------- A8: public user info (never exposes passwords) ----------
+
+    // One row per user: userID, name, email, role, phone, area, pic.
+    // Passwords are intentionally excluded so the admin screens and the
+    // who-donated / who-requested displays never show them.
+    public String[][] getPublicUserRows() {
+        String[][] rows = new String[userCount][7];
+        for (int i = 0; i < userCount; i++) {
+            User u = users[i];
+            if (u == null) {
+                continue;
+            }
+            rows[i][0] = u.getUserID();
+            rows[i][1] = u.getname();
+            rows[i][2] = u.getemail();
+            rows[i][3] = u.getRole();
+            rows[i][4] = u.getPhone();
+            rows[i][5] = u.getPreferredArea();
+            rows[i][6] = u.getProfilePic();
+        }
+        return rows;
+    }
+
+    // Public info for one user by ID (null when not found).
+    // Row: userID, name, email, role, phone, area, pic - no password.
+    public String[] getPublicUserInfo(String userID) {
+        for (int i = 0; i < userCount; i++) {
+            if (users[i] != null && users[i].getUserID().equals(userID)) {
+                User u = users[i];
+                return new String[]{
+                        u.getUserID(), u.getname(), u.getemail(),
+                        u.getRole(), u.getPhone(), u.getPreferredArea(),
+                        u.getProfilePic()};
+            }
+        }
+        return null;
     }
 }

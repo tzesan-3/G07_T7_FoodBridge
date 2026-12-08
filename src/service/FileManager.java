@@ -8,27 +8,13 @@ public class FileManager {
 
     private static final String USER_FILE = "data/users.txt";
 
-    // Save user information into users.txt
+    // Save user information into users.txt (append for new registrations)
     public static void saveUser(User user) {
 
         try (BufferedWriter writer = new BufferedWriter(
                 new FileWriter(USER_FILE, true))) {
 
-            String donorType = "-";
-
-            if (user instanceof Donor) {
-                donorType = ((Donor) user).getDonorType();
-            }
-
-            writer.write(
-                user.getUserID() + "|"
-                + user.getname() + "|"
-                + user.getemail() + "|"
-                + user.getpassword() + "|"
-                + user.getRole() + "|"
-                + donorType
-            );
-
+            writer.write(user.toFileString());
             writer.newLine();
 
         } catch (IOException e) {
@@ -36,7 +22,8 @@ public class FileManager {
         }
     }
 
-    // Load users from users.txt
+    // Load users from users.txt.
+    // Accepts both the old 6-field format and the new 10-field format.
     public static void loadUsers(UserManager userManager) {
 
         File file = new File(USER_FILE);
@@ -52,9 +39,13 @@ public class FileManager {
 
             while ((line = reader.readLine()) != null) {
 
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
                 String[] data = line.split("\\|", -1);
 
-                if (data.length == 6) {
+                if (data.length >= 6) {
 
                     String userID = data[0];
                     String name = data[1];
@@ -63,9 +54,16 @@ public class FileManager {
                     String role = data[4];
                     String donorType = data[5];
 
+                    // Profile fields: empty when loading an old 6-field line
+                    String phone = data.length > 6 ? data[6] : "";
+                    String area = data.length > 7 ? data[7] : "";
+                    String about = data.length > 8 ? data[8] : "";
+                    String pic = data.length > 9 ? data[9] : "";
+
                     userManager.addUserFromFile(
                         userID, name, email,
-                        password, role, donorType
+                        password, role, donorType,
+                        phone, area, about, pic
                     );
                 }
             }
