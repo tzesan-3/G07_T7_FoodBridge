@@ -42,6 +42,11 @@ public abstract class User {
         return password;
     }
 
+    // Used by the admin's password reset (forgot password flow)
+    public void setpassword(String password){
+        this.password = password;
+    }
+
     public String getPhone() {
         return phone;
     }

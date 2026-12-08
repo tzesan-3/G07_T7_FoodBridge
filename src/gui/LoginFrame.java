@@ -123,50 +123,84 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        // Normal Donor / Recipient login
-        User loggedInUser = userManager.loginUser(email, password);
+        // Normal Donor / Recipient login: one email may hold both
+        // a Donor and a Recipient account, so the user picks a role
+        User[] accounts = userManager.loginUser(email, password);
 
-        if (loggedInUser != null) {
-
-            String role = loggedInUser.getRole();
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Welcome, " + loggedInUser.getname()
-                + "\nRole: " + role
-            );
-
-            if (role.equalsIgnoreCase("Donor")) {
-
-                new DonorFrame((Donor) loggedInUser, donationManager);
-                dispose();
-
-            } else if (role.equalsIgnoreCase("Recipient")) {
-
-                new RecipientFrame(
-                        loggedInUser.getUserID(),
-                        requestManager,
-                        donationManager,
-                        () -> new LoginFrame(userManager, adminManager,
-                                donationManager, requestManager, matcher)
-                ).setVisible(true);
-
-                dispose();
-
-            } else if (role.equalsIgnoreCase("Admin")) {
-
-                JOptionPane.showMessageDialog(
-                    this, "Admin login successful!"
-                );
-            }
-
-        } else {
+        if (accounts.length == 0) {
 
             JOptionPane.showMessageDialog(
                 this,
                 "Invalid email or password.",
                 "Login Failed",
                 JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        User loggedInUser = accounts[0];
+
+        // Both roles exist for this email: let the user choose
+        if (accounts.length > 1) {
+
+            String[] roleOptions = new String[accounts.length];
+
+            for (int i = 0; i < accounts.length; i++) {
+                roleOptions[i] = accounts[i].getRole() + " ("
+                        + accounts[i].getUserID() + ")";
+            }
+
+            String chosen = (String) JOptionPane.showInputDialog(
+                this,
+                "This email has both accounts.\nLogin as:",
+                "Choose Role",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                roleOptions,
+                roleOptions[0]
+            );
+
+            if (chosen == null) {
+                return;   // cancelled, stay on the login screen
+            }
+
+            for (int i = 0; i < accounts.length; i++) {
+                if (roleOptions[i].equals(chosen)) {
+                    loggedInUser = accounts[i];
+                    break;
+                }
+            }
+        }
+
+        String role = loggedInUser.getRole();
+
+        JOptionPane.showMessageDialog(
+            this,
+            "Welcome, " + loggedInUser.getname()
+            + "\nRole: " + role
+        );
+
+        if (role.equalsIgnoreCase("Donor")) {
+
+            new DonorFrame((Donor) loggedInUser, donationManager);
+            dispose();
+
+        } else if (role.equalsIgnoreCase("Recipient")) {
+
+            new RecipientFrame(
+                    loggedInUser.getUserID(),
+                    requestManager,
+                    donationManager,
+                    () -> new LoginFrame(userManager, adminManager,
+                            donationManager, requestManager, matcher)
+            ).setVisible(true);
+
+            dispose();
+
+        } else if (role.equalsIgnoreCase("Admin")) {
+
+            JOptionPane.showMessageDialog(
+                this, "Admin login successful!"
             );
         }
     }
@@ -265,13 +299,15 @@ public class LoginFrame extends JFrame {
 
         if (success) {
 
-            // Find the newly registered user
+            // Find the newly registered user (match email AND role,
+            // because one email can hold two accounts)
             User[] allUsers = userManager.getAllUsers();
             String newUserID = "";
 
             for (User user : allUsers) {
 
-                if (user.getemail().equalsIgnoreCase(email)) {
+                if (user.getemail().equalsIgnoreCase(email)
+                        && user.getRole().equalsIgnoreCase(role)) {
                     newUserID = user.getUserID();
                     break;
                 }

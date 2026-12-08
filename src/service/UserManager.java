@@ -27,6 +27,21 @@ public class UserManager {
         return false;
     }
 
+    // Check whether the email is already registered with a SPECIFIC role
+    // (the same email may hold one Donor AND one Recipient account)
+    public boolean isEmailRegisteredWithRole(String email, String role) {
+
+        for (int i = 0; i < userCount; i++) {
+
+            if (users[i].getemail().equalsIgnoreCase(email)
+                    && users[i].getRole().equalsIgnoreCase(role)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Check whether email format is valid
     public boolean isValidEmail(String email) {
 
@@ -78,9 +93,11 @@ public class UserManager {
             return false;
         }
 
-        // Check duplicate email
-        if (isEmailRegistered(email)) {
-            System.out.println("Email is already registered.");
+        // Check duplicate: the same email may register both roles,
+        // but each role only once
+        if (isEmailRegisteredWithRole(email, role)) {
+            System.out.println("This email is already registered as a "
+                    + role + ".");
             return false;
         }
 
@@ -158,7 +175,7 @@ public class UserManager {
             return false;
         }
 
-        if (isEmailRegistered(email) || userCount >= users.length) {
+        if (isEmailRegisteredWithRole(email, role) || userCount >= users.length) {
             return false;
         }
 
@@ -208,6 +225,25 @@ public class UserManager {
         return false;
     }
 
+    // Reset a user's password (admin action, "forgot password" Option A).
+    // Validation mirrors registration: blank passwords are rejected.
+    public boolean resetPassword(String userID, String newPassword) {
+
+        if (newPassword == null || newPassword.isBlank()) {
+            return false;
+        }
+
+        for (int i = 0; i < userCount; i++) {
+
+            if (users[i] != null && users[i].getUserID().equals(userID)) {
+
+                users[i].setpassword(newPassword.trim());
+                return rewriteUsersFile();
+            }
+        }
+        return false;
+    }
+
     // Rewrite the whole users.txt from memory
     private boolean rewriteUsersFile() {
 
@@ -226,35 +262,63 @@ public class UserManager {
         }
     }
 
-    // Login user
-    public User loginUser(String email, String password) {
+    // Login user. Returns every account matching the email and password
+    // (the same email may hold one Donor and one Recipient account, so
+    // the caller lets the user choose which role to enter as).
+    public User[] loginUser(String email, String password) {
 
         if (email == null || email.isBlank()
                 || password == null || password.isBlank()) {
 
             System.out.println("Please enter email and password.");
-            return null;
+            return new User[0];
         }
 
         // Validate email format
         if (!isValidEmail(email)) {
             System.out.println("Invalid email format.");
-            return null;
+            return new User[0];
         }
+
+        User[] matches = new User[userCount];
+        int n = 0;
 
         for (int i = 0; i < userCount; i++) {
 
             if (users[i].getemail().equalsIgnoreCase(email)
                     && users[i].getpassword().equals(password)) {
-
-                System.out.println("Login successful!");
-                System.out.println("Welcome, " + users[i].getname());
-
-                return users[i];
+                matches[n] = users[i];
+                n++;
             }
         }
 
-        System.out.println("Invalid email or password.");
+        User[] result = new User[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = matches[i];
+        }
+
+        if (n == 0) {
+            System.out.println("Invalid email or password.");
+        } else {
+            System.out.println("Login successful! " + n
+                    + " account(s) found for this email.");
+        }
+
+        return result;
+    }
+
+    // Convenience method: log in and return the account for ONE role.
+    // Returns null when no account matches. The login screen can use
+    // loginUser() instead when it wants to offer a role choice.
+    public User loginUserAs(String email, String password, String role) {
+
+        User[] accounts = loginUser(email, password);
+
+        for (int i = 0; i < accounts.length; i++) {
+            if (accounts[i].getRole().equalsIgnoreCase(role)) {
+                return accounts[i];
+            }
+        }
         return null;
     }
 
