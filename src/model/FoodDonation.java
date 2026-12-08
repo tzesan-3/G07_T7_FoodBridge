@@ -1,10 +1,15 @@
 package model;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
 
 public class FoodDonation {
+
+    // Project-wide date format: dd-MM-yyyy (e.g. 08-12-2026)
+    public static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("dd-MM-yyyy");
     
     private String donationID;      
     private String donorID;         
@@ -115,7 +120,7 @@ public class FoodDonation {
     // Days left until expiry (negative = already expired)
     public long getDaysUntilExpiry() {
         try {
-            LocalDate expiry = LocalDate.parse(expiryDate);
+            LocalDate expiry = LocalDate.parse(expiryDate, DATE_FORMAT);
             return ChronoUnit.DAYS.between(LocalDate.now(), expiry);
         } catch (Exception e) {
             return Long.MAX_VALUE; // unreadable date = never flag it

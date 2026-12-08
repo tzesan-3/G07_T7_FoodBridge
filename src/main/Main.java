@@ -8,6 +8,7 @@ import service.DonationManager;
 import service.RequestManager;
 import service.DonationMatcher;
 import service.FileManager;
+import service.NotificationManager;
 
 import gui.LoginFrame;
 
@@ -22,6 +23,7 @@ public class Main {
             AdminManager adminManager = new AdminManager();
             DonationManager donationManager = new DonationManager();
             RequestManager requestManager = new RequestManager();
+            NotificationManager notificationManager = new NotificationManager();
 
             // Load existing data
             FileManager.loadUsers(userManager);
@@ -29,9 +31,13 @@ public class Main {
             requestManager.setDonationManager(donationManager);
             donationManager.setRequestManager(requestManager);
             requestManager.loadRequests();
+            requestManager.setNotificationManager(notificationManager);
+            donationManager.setNotificationManager(notificationManager);
 
             // Mark past-expiry donations as EXPIRED on startup
-            donationManager.markExpiredDonations();
+            // and notify their donors
+            notificationManager.notifyExpiredDonations(
+                    donationManager.markExpiredDonations());
 
             // Create Donation Matcher
             DonationMatcher matcher = new DonationMatcher();

@@ -12,6 +12,7 @@ import java.util.Scanner;
 import exception.InvalidRequestException;
 import model.DonationRequest;
 import model.FoodDonation;
+import model.Notification;
 
 public class RequestManager {
 
@@ -20,9 +21,22 @@ public class RequestManager {
     private String fileName = "data/requests.txt";
     private boolean safeToSave = false;
     private DonationManager donationManager;
+    private NotificationManager notificationManager;
 
     public void setDonationManager(DonationManager manager) {
         donationManager = manager;
+    }
+
+    // Set by Main so request events create notifications
+    public void setNotificationManager(NotificationManager manager) {
+        notificationManager = manager;
+    }
+
+    // Fire a notification if the manager is wired; never breaks the flow
+    private void fireNotification(String userID, String type, String message) {
+        if (notificationManager != null) {
+            notificationManager.notify(userID, type, message);
+        }
     }
 
     public boolean hasActiveRequestsFor(String donationID) {
@@ -95,6 +109,11 @@ public class RequestManager {
             restoreDonationFile();
             throw new InvalidRequestException("Unable to save request.");
         }
+
+        // Notify the donor that someone requested their food
+        fireNotification(food.getDonorID(), Notification.NEW_REQUEST,
+                "Recipient " + rcpt + " requested " + qty + " units of "
+                        + food.getFoodName() + " (" + donation + ").");
     }
 
     // Approve a pending request
@@ -118,7 +137,7 @@ public class RequestManager {
             throw new InvalidRequestException("Donation not found.");
         }
         try {
-            LocalDate expiry = LocalDate.parse(food.getExpiryDate());
+            LocalDate expiry = LocalDate.parse(food.getExpiryDate(), FoodDonation.DATE_FORMAT);
             if (expiry.isBefore(LocalDate.now())) {
                 throw new InvalidRequestException("Donation has expired.");
             }
@@ -233,6 +252,19 @@ public class RequestManager {
             throw new InvalidRequestException(
                     "Unable to complete request.");
         }
+
+        // Notify the donor that the food was collected
+        FoodDonation food = null;
+        if (donationManager != null) {
+            food = donationManager.findDonationByID(requests[index].getDonationId());
+        }
+        if (food != null) {
+            fireNotification(food.getDonorID(), Notification.COMPLETED,
+                    "Recipient " + rcpt + " completed the collection of "
+                            + requests[index].getQuantity() + " units of "
+                            + food.getFoodName() + " ("
+                            + requests[index].getRequestId() + ").");
+        }
     }
     // Cancel a pending request
     public void cancelRequest(String req, String rcpt)
@@ -292,17 +324,23 @@ public class RequestManager {
             throw new InvalidRequestException("Unable to save donation.");
         }
         
-       if (!saveRequests()) {
-           for (int i = count; i > index; i--) {
+           if (!saveRequests()) {
+               for (int i = count; i > index; i--) {
                requests[i] = requests[i - 1];
+               }
+               requests[index] = cancelled;
+               count++;
+               food.setRemainingQuantity(oldQuantity);
+               food.setStatus(oldStatus);
+               restoreDonationFile();
+               throw new InvalidRequestException("Unable to cancel request.");
            }
-           requests[index] = cancelled;
-           count++;
-           food.setRemainingQuantity(oldQuantity);
-           food.setStatus(oldStatus);
-           restoreDonationFile();
-           throw new InvalidRequestException("Unable to cancel request.");
-       }
+
+           // Notify the donor that the reservation was cancelled
+           fireNotification(food.getDonorID(), Notification.CANCELLED,
+                   "Recipient " + rcpt + " cancelled their request for "
+                           + qty + " units of " + food.getFoodName()
+                           + " (" + cancelled.getRequestId() + ").");
     }
 
     // Find the index of a request
@@ -578,7 +616,7 @@ public class RequestManager {
             throw new InvalidRequestException("Donation expiry date is missing.");
         }
         try {
-            LocalDate expiry = LocalDate.parse(food.getExpiryDate());
+            LocalDate expiry = LocalDate.parse(food.getExpiryDate(), FoodDonation.DATE_FORMAT);
             LocalDate today = LocalDate.now();
             if (expiry.isBefore(today)) {
                 throw new InvalidRequestException("Donation has expired.");

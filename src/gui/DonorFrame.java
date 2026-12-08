@@ -159,12 +159,12 @@ public class DonorFrame extends JFrame {
         }
 
         String newExpiry = JOptionPane.showInputDialog(this,
-                "Expiry date (yyyy-MM-dd):", selected.getExpiryDate());
+                "Expiry date (dd-mm-yyyy):", selected.getExpiryDate());
         if (newExpiry == null) return;
         newExpiry = newExpiry.trim();
-        if (!newExpiry.matches("\\d{4}-\\d{2}-\\d{2}")) {
+        if (!newExpiry.matches("\\d{2}-\\d{2}-\\d{4}")) {
             JOptionPane.showMessageDialog(this,
-                    "Expiry date must be yyyy-MM-dd, e.g. 2026-12-10.",
+                    "Expiry date must be dd-mm-yyyy, e.g. 08-12-2026.",
                     "Invalid Input", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -214,7 +214,7 @@ public class DonorFrame extends JFrame {
         panel.add(categoryBox);
         panel.add(new JLabel("Quantity:"));
         panel.add(quantityField);
-        panel.add(new JLabel("Expiry Date (yyyy-MM-dd):"));
+        panel.add(new JLabel("Expiry Date (dd-mm-yyyy):"));
         panel.add(expiryField);
         panel.add(new JLabel("Collection Location:"));
         panel.add(locationField);

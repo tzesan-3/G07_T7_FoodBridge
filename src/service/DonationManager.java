@@ -2,6 +2,7 @@ package service;
 
 import java.io.*;
 import model.FoodDonation;
+import model.Notification;
 import exception.InvalidDonationException;
 import java.time.LocalDate;
 
@@ -10,6 +11,7 @@ public class DonationManager {
     private FoodDonation[] donations;
     private int donationCount;
     private RequestManager requestManager;
+    private NotificationManager notificationManager;
 
     public DonationManager() {
         donations = new FoodDonation[100];
@@ -18,6 +20,11 @@ public class DonationManager {
 
     public void setRequestManager(RequestManager manager) {
         this.requestManager = manager;
+    }
+
+    // Set by Main so donation events create notifications
+    public void setNotificationManager(NotificationManager manager) {
+        this.notificationManager = manager;
     }
     
     public String generateDonationID() {
@@ -49,9 +56,21 @@ public class DonationManager {
         if (expiryDate == null || expiryDate.isBlank()) {
             throw new InvalidDonationException("Expiry date cannot be empty.");
         }
-        if (!expiryDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+        if (!expiryDate.matches("\\d{2}-\\d{2}-\\d{4}")) {
             throw new InvalidDonationException(
-                "Expiry date must be in format yyyy-mm-dd, e.g. 2026-12-10.");
+                "Expiry date must be in format dd-mm-yyyy, e.g. 08-12-2026.");
+        }
+        try {
+            LocalDate expiry = LocalDate.parse(expiryDate, FoodDonation.DATE_FORMAT);
+            if (expiry.isBefore(LocalDate.now())) {
+                throw new InvalidDonationException(
+                    "Expiry date cannot be in the past.");
+            }
+        } catch (InvalidDonationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new InvalidDonationException(
+                "Invalid calendar date, e.g. 31-02-2026 does not exist.");
         }
 
         // --- Validation: collection location ---
@@ -86,6 +105,14 @@ public class DonationManager {
         donationCount++;
 
         saveDonations();
+
+        // Notify the admin about the new listing
+        if (notificationManager != null) {
+            notificationManager.notify("admin", Notification.NEW_REQUEST,
+                    "Donor " + donorID + " listed " + foodName + " ("
+                            + quantity + " units, " + location + ") as "
+                            + donationID + ".");
+        }
 
         return donation;
     }
@@ -129,6 +156,18 @@ public class DonationManager {
             return false;
         }
 
+        // Remember the details before the donation is removed,
+        // so the activity notification can describe it
+        String donorID = null;
+        String foodName = null;
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i] != null && donations[i].getDonationID().equals(donationID)) {
+                donorID = donations[i].getDonorID();
+                foodName = donations[i].getFoodName();
+                break;
+            }
+        }
+
         for (int i = 0; i < donationCount; i++) {
 
             if (donations[i].getDonationID().equals(donationID)) {
@@ -141,6 +180,13 @@ public class DonationManager {
                 donationCount--;
 
                 saveDonations();
+
+                // Record the removal in the admin activity feed
+                if (notificationManager != null && donorID != null) {
+                    notificationManager.notify("admin", Notification.INFO,
+                            "Donor " + donorID + " removed " + foodName
+                                    + " (" + donationID + ").");
+                }
                 return true;
             }
         }
@@ -242,7 +288,7 @@ public class DonationManager {
         }
         
         try {
-            LocalDate expiry = LocalDate.parse(donation.getExpiryDate());
+            LocalDate expiry = LocalDate.parse(donation.getExpiryDate(), FoodDonation.DATE_FORMAT);
             if (expiry.isBefore(today)) {
                 return false;
             }

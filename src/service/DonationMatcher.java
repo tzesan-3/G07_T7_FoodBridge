@@ -75,7 +75,7 @@ public class DonationMatcher {
             LocalDate expiryDate;
 
             try {
-                expiryDate = LocalDate.parse(donation.getExpiryDate());
+                expiryDate = LocalDate.parse(donation.getExpiryDate(), FoodDonation.DATE_FORMAT);
             } catch (Exception e) {
                 continue;
             }
