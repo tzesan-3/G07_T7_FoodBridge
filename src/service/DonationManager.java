@@ -308,6 +308,29 @@ public class DonationManager {
         return result;
     }
 
+    // Filter donations by category (A8, admin manage donations screen).
+    // Category "All" or blank returns everything.
+    public FoodDonation[] getDonationsByCategory(String category) {
+        if (category == null || category.isBlank()
+                || category.equalsIgnoreCase("All")) {
+            return getAllDonations();
+        }
+        FoodDonation[] all = new FoodDonation[donationCount];
+        int n = 0;
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i] != null
+                    && donations[i].getCategory().equalsIgnoreCase(category)) {
+                all[n] = donations[i];
+                n++;
+            }
+        }
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[i];
+        }
+        return result;
+    }
+
     // ---------- Expiry rule (A1) ----------
 
     // Scan all donations; any past its expiry date becomes EXPIRED.
