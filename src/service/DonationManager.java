@@ -9,12 +9,17 @@ public class DonationManager {
 
     private FoodDonation[] donations;
     private int donationCount;
+    private RequestManager requestManager;
 
     public DonationManager() {
         donations = new FoodDonation[100];
         donationCount = 0;
     }
 
+    public void setRequestManager(RequestManager manager) {
+        this.requestManager = manager;
+    }
+    
     public String generateDonationID() {
         int nextID = donationCount + 1;
         return String.format("D%03d", nextID);
@@ -120,6 +125,9 @@ public class DonationManager {
     }
 
     public boolean removeDonation(String donationID) {
+        if (requestManager != null && requestManager.hasActiveRequestsFor(donationID)) {
+            return false;
+        }
 
         for (int i = 0; i < donationCount; i++) {
 

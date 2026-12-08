@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package service;
 
 import java.io.File;
@@ -29,6 +25,17 @@ public class RequestManager {
         donationManager = manager;
     }
 
+    public boolean hasActiveRequestsFor(String donationID) {
+        for (int i = 0; i < count; i++) {
+            DonationRequest r = requests[i];
+            if (r != null && r.getDonationId().equals(donationID)
+                    && (r.getStatus().equals("Pending") || r.getStatus().equals("Approved"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
     // Validate and add a request with an automatically generated ID
     private void addRequest(String rcpt, String donation, int qty)
             throws InvalidRequestException {
