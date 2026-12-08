@@ -99,7 +99,20 @@ public class LoginFrame extends JFrame {
         String email = emailField.getText().trim();
         String password = new String(passwordField.getPassword());
 
-        // ---- 1. Admin login (admin account is built-in, not in users.txt) ----
+        // Validate email format
+        if (!userManager.isValidEmail(email)) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Invalid email format. Please enter a valid email address (e.g. example@gmail.com).",
+                "Invalid Email",
+                JOptionPane.ERROR_MESSAGE
+            );
+
+            return;
+        }
+
+        // Admin login
         Admin admin = adminManager.loginAdmin(email, password);
 
         if (admin != null) {
@@ -110,7 +123,7 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        // ---- 2. Normal Donor / Recipient login ----
+        // Normal Donor / Recipient login
         User loggedInUser = userManager.loginUser(email, password);
 
         if (loggedInUser != null) {
@@ -137,6 +150,7 @@ public class LoginFrame extends JFrame {
                         () -> new LoginFrame(userManager, adminManager,
                                 donationManager, requestManager, matcher)
                 ).setVisible(true);
+
                 dispose();
 
             } else if (role.equalsIgnoreCase("Admin")) {
@@ -160,23 +174,34 @@ public class LoginFrame extends JFrame {
     // Registration method
     private void register() {
 
-        String userID = JOptionPane.showInputDialog(
-            this, "Enter your User ID:"
-        );
-
-        if (userID == null) return;
-
+        // Enter name
         String name = JOptionPane.showInputDialog(
             this, "Enter your name:"
         );
 
         if (name == null) return;
 
+        // Enter email
         String email = JOptionPane.showInputDialog(
             this, "Enter your email:"
         );
 
         if (email == null) return;
+
+        email = email.trim();
+
+        // Validate email format
+        if (!userManager.isValidEmail(email)) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Invalid email format. Please enter a valid email address (e.g. example@gmail.com).",
+                "Invalid Email",
+                JOptionPane.ERROR_MESSAGE
+            );
+
+            return;
+        }
 
         // Password input with hidden characters
         JPasswordField passwordInput = new JPasswordField();
@@ -229,9 +254,8 @@ public class LoginFrame extends JFrame {
             if (donorType == null) return;
         }
 
-        // Register user using UserManager
+        // Register user using automatic User ID generation
         boolean success = userManager.registerUser(
-            userID,
             name,
             email,
             password,
@@ -241,16 +265,32 @@ public class LoginFrame extends JFrame {
 
         if (success) {
 
+            // Find the newly registered user
+            User[] allUsers = userManager.getAllUsers();
+            String newUserID = "";
+
+            for (User user : allUsers) {
+
+                if (user.getemail().equalsIgnoreCase(email)) {
+                    newUserID = user.getUserID();
+                    break;
+                }
+            }
+
             JOptionPane.showMessageDialog(
                 this,
-                "Registration successful! You can now login."
+                "Registration successful!\n"
+                + "Your User ID is: " + newUserID
+                + "\nYou can now login."
             );
 
         } else {
 
             JOptionPane.showMessageDialog(
                 this,
-                "Registration failed. Please check your details."
+                "Registration failed. Please check your details.",
+                "Registration Failed",
+                JOptionPane.ERROR_MESSAGE
             );
         }
     }

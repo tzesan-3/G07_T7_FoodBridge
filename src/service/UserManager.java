@@ -27,13 +27,43 @@ public class UserManager {
         return false;
     }
 
+    // Check whether email format is valid
+    public boolean isValidEmail(String email) {
+
+        String emailRegex =
+            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+
+        return email != null && email.matches(emailRegex);
+    }
+
+    // Generate User ID automatically
+    private String generateUserID() {
+
+        int maxID = 0;
+
+        for (int i = 0; i < userCount; i++) {
+
+            String id = users[i].getUserID();
+
+            if (id != null && id.matches("U\\d+")) {
+
+                int number = Integer.parseInt(id.substring(1));
+
+                if (number > maxID) {
+                    maxID = number;
+                }
+            }
+        }
+
+        return String.format("U%03d", maxID + 1);
+    }
+
     // Register a new user
-    public boolean registerUser(String userID, String name,
+    public boolean registerUser(String name,
                                 String email, String password,
                                 String role, String donorType) {
 
-        if (userID == null || userID.isBlank()
-                || name == null || name.isBlank()
+        if (name == null || name.isBlank()
                 || email == null || email.isBlank()
                 || password == null || password.isBlank()
                 || role == null || role.isBlank()) {
@@ -42,15 +72,26 @@ public class UserManager {
             return false;
         }
 
+        // Validate email format
+        if (!isValidEmail(email)) {
+            System.out.println("Invalid email format.");
+            return false;
+        }
+
+        // Check duplicate email
         if (isEmailRegistered(email)) {
             System.out.println("Email is already registered.");
             return false;
         }
 
+        // Check user limit
         if (userCount >= users.length) {
             System.out.println("Registration is unavailable. User limit reached.");
             return false;
         }
+
+        // Generate User ID automatically
+        String userID = generateUserID();
 
         User newUser;
 
@@ -83,6 +124,8 @@ public class UserManager {
         FileManager.saveUser(newUser);
 
         System.out.println("Registration successful!");
+        System.out.println("Your User ID is: " + userID);
+
         return true;
     }
 
@@ -96,6 +139,12 @@ public class UserManager {
                 || email == null || email.isBlank()
                 || password == null || password.isBlank()
                 || role == null || role.isBlank()) {
+
+            return false;
+        }
+
+        // Validate email format
+        if (!isValidEmail(email)) {
             return false;
         }
 
@@ -109,6 +158,7 @@ public class UserManager {
 
             if (!"Individual".equalsIgnoreCase(donorType)
                     && !"Organisation".equalsIgnoreCase(donorType)) {
+
                 return false;
             }
 
@@ -119,6 +169,7 @@ public class UserManager {
             newUser = new Recipient(userID, name, email, password);
 
         } else {
+
             return false;
         }
 
@@ -139,6 +190,12 @@ public class UserManager {
             return null;
         }
 
+        // Validate email format
+        if (!isValidEmail(email)) {
+            System.out.println("Invalid email format.");
+            return null;
+        }
+
         for (int i = 0; i < userCount; i++) {
 
             if (users[i].getemail().equalsIgnoreCase(email)
@@ -154,17 +211,16 @@ public class UserManager {
         System.out.println("Invalid email or password.");
         return null;
     }
-    
-    //Get all registered users
-    public User[] getAllUsers(){
-        
+
+    // Get all registered users
+    public User[] getAllUsers() {
+
         User[] allUsers = new User[userCount];
 
-    for (int i = 0; i < userCount; i++) {
-        allUsers[i] = users[i];
-    }
+        for (int i = 0; i < userCount; i++) {
+            allUsers[i] = users[i];
+        }
 
-    return allUsers;
+        return allUsers;
     }
 }
-
