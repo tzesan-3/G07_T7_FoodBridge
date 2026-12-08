@@ -148,7 +148,7 @@ public class DonationManager {
         return false;
     }
 
-    public void saveDonations() {
+    public boolean saveDonations() {
 
         try (BufferedWriter writer = new BufferedWriter(
                 new FileWriter("data/donations.txt"))) {
@@ -157,9 +157,11 @@ public class DonationManager {
                 writer.write(donations[i].toFileString());
                 writer.newLine();
             }
+            return true;
 
         } catch (IOException e) {
             System.out.println("Error saving donations: " + e.getMessage());
+            return false;
         }
     }
 
