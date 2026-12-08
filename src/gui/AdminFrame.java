@@ -191,15 +191,9 @@ public class AdminFrame extends JFrame {
         int pendingRequests = (requestManager != null)
                 ? requestManager.countRequestsByStatus("Pending") : 0;
 
-        int approvedRequests = (requestManager != null)
-                ? requestManager.countRequestsByStatus("Approved") : 0;
+        int cancelledRequests = (requestManager != null)
+                ? requestManager.countRequestsByStatus("Cancelled") : 0;
 
-        int rejectedRequests = (requestManager != null)
-                ? requestManager.countRequestsByStatus("Rejected") : 0;
-        
-        int handedOverRequests = (requestManager != null)
-        ? requestManager.countRequestsByStatus("Handed Over") : 0;
-       
         int completedRequests = (requestManager != null)
                 ? requestManager.countRequestsByStatus("Completed") : 0;
 
@@ -251,9 +245,7 @@ public class AdminFrame extends JFrame {
                 "REQUEST STATISTICS\n\n"
                 + "Total Requests: " + totalRequests + "\n\n"
                 + "Pending Requests: " + pendingRequests + "\n"
-                + "Approved Requests: " + approvedRequests + "\n"
-                + "Rejected Requests: " + rejectedRequests + "\n"
-                + "Handed Over Requests: " + handedOverRequests + "\n"
+                + "Cancelled Requests: " + cancelledRequests + "\n"
                 + "Completed Requests: " + completedRequests
         );
 
@@ -373,120 +365,26 @@ public class AdminFrame extends JFrame {
             return;
         }
 
-        String[] options = {
-            "List All Requests",
-            "Approve / Reject by ID"
-        };
-
-        int choice = JOptionPane.showOptionDialog(
-                this,
-                "Choose a request action:",
-                "Manage Requests",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.QUESTION_MESSAGE,
-                null,
-                options,
-                options[0]
-        );
-
-        if (choice == 0) {
-            DonationRequest[] requests = requestManager.getAllRequests();
-
-            outputArea.setText("");
-            outputArea.append("========================================================\n");
-            outputArea.append("                    ALL REQUESTS (" + requests.length + ")\n");
-            outputArea.append("========================================================\n\n");
-
-            if (requests.length == 0) {
-                outputArea.append("No requests found.\n");
-                return;
-            }
-
-            for (int i = 0; i < requests.length; i++) {
-                if (requests[i] != null) {
-                    outputArea.append("#" + (i + 1) + "\n");
-                    renderRequestDetails(requests[i]);
-                    outputArea.append("--------------------------------------------------------\n");
-                }
-            }
-            return;
-        }
-
-        if (choice != 1) {
-            return;
-        }
-
-        String requestID = JOptionPane.showInputDialog(
-                this, "Enter Request ID:");
-
-        if (requestID == null || requestID.trim().isEmpty()) {
-            return;
-        }
-
-        String trimmedId = requestID.trim();
-        DonationRequest request = requestManager.getRequest(trimmedId);
+        // Requests are reserved immediately on submission, so the admin
+        // monitors them instead of approving or rejecting.
+        DonationRequest[] requests = requestManager.getAllRequests();
 
         outputArea.setText("");
+        outputArea.append("========================================================\n");
+        outputArea.append("                    ALL REQUESTS (" + requests.length + ")\n");
+        outputArea.append("========================================================\n\n");
 
-        if (request == null) {
-            outputArea.append("Request not found.\n");
+        if (requests.length == 0) {
+            outputArea.append("No requests found.\n");
             return;
         }
 
-        renderRequestDetails(request);
-
-        // Only Pending requests can be approved or rejected
-        if (!"Pending".equalsIgnoreCase(request.getStatus())) {
-            outputArea.append("\nOnly Pending requests can be approved or rejected.\n");
-            return;
-        }
-
-        int action = JOptionPane.showConfirmDialog(
-                this,
-                "Approve this request?\nChoose Yes to approve, No to reject.",
-                "Manage Request",
-                JOptionPane.YES_NO_CANCEL_OPTION
-        );
-
-        try {
-            if (action == JOptionPane.YES_OPTION) {
-
-                requestManager.approveRequest(trimmedId);
-
-                boolean requestSaved = requestManager.saveRequests();
-
-                DonationRequest updated = requestManager.getRequest(trimmedId);
-
-                outputArea.setText("");
-                renderRequestDetails(updated != null ? updated : request);
-                outputArea.append("\nRequest approved.\n");
-
-                if (!requestSaved) {
-                    outputArea.append("Warning: Request data could not be saved.\n");
-                }
-
-            } else if (action == JOptionPane.NO_OPTION) {
-
-                requestManager.rejectRequest(trimmedId);
-
-                boolean requestSaved = requestManager.saveRequests();
-
-                DonationRequest updated = requestManager.getRequest(trimmedId);
-
-                outputArea.setText("");
-                renderRequestDetails(updated != null ? updated : request);
-                outputArea.append("\nRequest rejected.\n");
-
-                if (!requestSaved) {
-                    outputArea.append("Warning: Request data could not be saved.\n");
-                }
-
-            } else {
-                outputArea.append("\nNo changes made.\n");
+        for (int i = 0; i < requests.length; i++) {
+            if (requests[i] != null) {
+                outputArea.append("#" + (i + 1) + "\n");
+                renderRequestDetails(requests[i]);
+                outputArea.append("--------------------------------------------------------\n");
             }
-
-        } catch (InvalidRequestException ex) {
-            outputArea.append("\nError: " + ex.getMessage() + "\n");
         }
     }
 
@@ -661,14 +559,8 @@ public class AdminFrame extends JFrame {
             int pendingRequests = (requestManager != null)
                     ? requestManager.countRequestsByStatus("Pending") : 0;
 
-            int approvedRequests = (requestManager != null)
-                    ? requestManager.countRequestsByStatus("Approved") : 0;
-
-            int rejectedRequests = (requestManager != null)
-                    ? requestManager.countRequestsByStatus("Rejected") : 0;
-            
-            int handedOverRequests = (requestManager != null)
-                    ? requestManager.countRequestsByStatus("Handed Over") : 0;
+            int cancelledRequests = (requestManager != null)
+                    ? requestManager.countRequestsByStatus("Cancelled") : 0;
 
             int completedRequests = (requestManager != null)
                     ? requestManager.countRequestsByStatus("Completed") : 0;
@@ -681,9 +573,7 @@ public class AdminFrame extends JFrame {
                     + "Unallocated Quantity: " + totalRemainingQty + "\n"
                     + "Total Requests:       " + totalRequests + "\n"
                     + "Pending Requests:     " + pendingRequests + "\n"
-                    + "Approved Requests:    " + approvedRequests + "\n"
-                    + "Rejected Requests:    " + rejectedRequests + "\n"
-                    + "Handed Over Requests: " + handedOverRequests + "\n"
+                    + "Cancelled Requests:   " + cancelledRequests + "\n"
                     + "Completed Requests:   " + completedRequests + "\n"
                     + "========================================================\n";
 

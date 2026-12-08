@@ -99,17 +99,15 @@ public class RecipientFrame extends JFrame {
     // ---------- Home dashboard ----------
     private int[] calculateRequestStatistics() {
         DonationRequest[] requests = requestManager.getRecipientRequests(recipientId);
-        int[] stats = {requests.length, 0, 0, 0, 0};
+        int[] stats = {requests.length, 0, 0, 0};
         for (int i = 0; i < requests.length; i++) {
             String status = requests[i].getStatus();
             if ("Pending".equals(status)) {
                 stats[1]++;
-            } else if ("Approved".equals(status)) {
+            } else if ("Cancelled".equals(status)) {
                 stats[2]++;
-            } else if ("Rejected".equals(status)) {
-                stats[3]++;
             }else if ("Completed".equals(status)) {
-                stats[4]++;
+                stats[3]++;
             }
         }
         return stats;
@@ -140,9 +138,8 @@ public class RecipientFrame extends JFrame {
         cards.setBackground(Color.WHITE);
         cards.add(createStatisticCard("Total Requests", stats[0], Color.BLUE));
         cards.add(createStatisticCard("Pending", stats[1], Color.ORANGE));
-        cards.add(createStatisticCard("Approved", stats[2], new Color(36, 130, 64)));
-        cards.add(createStatisticCard("Rejected", stats[3], Color.RED));
-        cards.add(createStatisticCard("Completed", stats[4], new Color(0, 128, 128))); 
+        cards.add(createStatisticCard("Cancelled", stats[2], Color.GRAY));
+        cards.add(createStatisticCard("Completed", stats[3], new Color(36, 130, 64))); 
         contentPanel.add(welcome, BorderLayout.NORTH);
         contentPanel.add(cards, BorderLayout.CENTER);
         refreshContent();
@@ -295,7 +292,7 @@ public class RecipientFrame extends JFrame {
                 String status = requests[index].getStatus();
 
                 cancel.setEnabled("Pending".equals(status));
-                complete.setEnabled("Approved".equals(status));
+                complete.setEnabled("Pending".equals(status));
 
             } else {
                 cancel.setEnabled(false);
