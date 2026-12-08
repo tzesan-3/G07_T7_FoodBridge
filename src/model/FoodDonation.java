@@ -7,9 +7,11 @@ import java.time.temporal.ChronoUnit;
 
 public class FoodDonation {
 
-    // Project-wide date format: dd-MM-yyyy (e.g. 08-12-2026)
+    // Project-wide date format: dd-MM-yyyy (e.g. 08-12-2026).
+    // STRICT resolving rejects impossible dates like 31-02-2026.
     public static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy");
+            DateTimeFormatter.ofPattern("dd-MM-uuuu")
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
     
     private String donationID;      
     private String donorID;         

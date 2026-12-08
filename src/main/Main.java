@@ -49,6 +49,17 @@ public class Main {
             notificationManager.notifyExpiredDonations(
                     donationManager.markExpiredDonations());
 
+            // Tell the admin whether the AI features are live (Gemini key
+            // found) or running in rule-based fallback mode
+            if (geminiService.isConfigured()) {
+                notificationManager.notify("admin", "INFO",
+                        "AI features are LIVE: Gemini API key detected.");
+            } else {
+                notificationManager.notify("admin", "ALERT",
+                        "AI features are OFFLINE: running in rule-based fallback mode. "
+                                + "Add a Gemini API key to data/config.txt to enable live AI.");
+            }
+
             // Create Donation Matcher
             DonationMatcher matcher = new DonationMatcher();
 
