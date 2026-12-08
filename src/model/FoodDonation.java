@@ -1,5 +1,8 @@
 package model;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
 
 public class FoodDonation {
     
@@ -95,6 +98,9 @@ public class FoodDonation {
 
     // Restore quantity if a request is cancelled or rejected
     public void restoreQuantity(int amountReturned) {
+        if (status.equals("EXPIRED") || status.equals("COMPLETED")) {
+            return; // expired or finished food never comes back
+        }
         remainingQuantity = remainingQuantity + amountReturned;
         if (remainingQuantity == quantity) {
             status = "AVAILABLE";
@@ -103,7 +109,39 @@ public class FoodDonation {
             status = "RESERVED";
         }
     }
-    
+
+    // ---------- Expiry urgency (A1) ----------
+
+    // Days left until expiry (negative = already expired)
+    public long getDaysUntilExpiry() {
+        try {
+            LocalDate expiry = LocalDate.parse(expiryDate);
+            return ChronoUnit.DAYS.between(LocalDate.now(), expiry);
+        } catch (Exception e) {
+            return Long.MAX_VALUE; // unreadable date = never flag it
+        }
+    }
+
+    // true if the expiry date has passed
+    public boolean isExpired() {
+        return getDaysUntilExpiry() < 0;
+    }
+
+    // Urgency level for colour labels: RED, ORANGE, GREEN, EXPIRED
+    public String getExpiryUrgency() {
+        if (isExpired()) {
+            return "EXPIRED";
+        }
+        long days = getDaysUntilExpiry();
+        if (days <= 1) {
+            return "RED";      // expires today or tomorrow
+        }
+        if (days <= 3) {
+            return "ORANGE";   // 2-3 days left
+        }
+        return "GREEN";        // more than 3 days left
+    }
+
     public String toFileString() {
         return donationID + "|" + donorID + "|" + foodName + "|" + category + "|"
                 + quantity + "|" + remainingQuantity + "|" + expiryDate + "|"

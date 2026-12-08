@@ -30,6 +30,9 @@ public class Main {
             donationManager.setRequestManager(requestManager);
             requestManager.loadRequests();
 
+            // Mark past-expiry donations as EXPIRED on startup
+            donationManager.markExpiredDonations();
+
             // Create Donation Matcher
             DonationMatcher matcher = new DonationMatcher();
 

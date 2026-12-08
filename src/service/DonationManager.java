@@ -261,5 +261,55 @@ public class DonationManager {
         }
         return result;
     }
-    
+
+    // ---------- Expiry rule (A1) ----------
+
+    // Scan all donations; any past its expiry date becomes EXPIRED.
+    // Returns the newly-expired donations so callers can notify donors.
+    // Run this on startup and whenever the screens refresh.
+    public FoodDonation[] markExpiredDonations() {
+        FoodDonation[] newlyExpired = new FoodDonation[donationCount];
+        int n = 0;
+
+        for (int i = 0; i < donationCount; i++) {
+            FoodDonation d = donations[i];
+            if (d == null) {
+                continue;
+            }
+            if (d.isExpired() && !d.getStatus().equals("EXPIRED")
+                    && !d.getStatus().equals("COMPLETED")) {
+                d.setStatus("EXPIRED");
+                newlyExpired[n] = d;
+                n++;
+            }
+        }
+
+        if (n > 0) {
+            saveDonations();
+        }
+
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = newlyExpired[i];
+        }
+        return result;
+    }
+
+    // All donations with status EXPIRED (for the admin expired list)
+    public FoodDonation[] getExpiredDonations() {
+        FoodDonation[] all = new FoodDonation[donationCount];
+        int n = 0;
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i] != null && donations[i].getStatus().equals("EXPIRED")) {
+                all[n] = donations[i];
+                n++;
+            }
+        }
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[n - 1 - i];   // most recently added first
+        }
+        return result;
+    }
+
 }
