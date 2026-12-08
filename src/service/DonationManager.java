@@ -36,6 +36,16 @@ public class DonationManager {
                                     String category, int quantity,
                                     String expiryDate, String location)
             throws InvalidDonationException {
+        return addDonation(donorID, foodName, category, quantity,
+                expiryDate, location, "");
+    }
+
+    // Add a donation with a description (D3)
+    public FoodDonation addDonation(String donorID, String foodName,
+                                    String category, int quantity,
+                                    String expiryDate, String location,
+                                    String description)
+            throws InvalidDonationException {
 
         // --- Validation: food name ---
         if (foodName == null || foodName.isBlank()) {
@@ -98,7 +108,7 @@ public class DonationManager {
 
         FoodDonation donation = new FoodDonation(
                 donationID, donorID, foodName, category,
-                quantity, expiryDate, location
+                quantity, expiryDate, location, description
         );
 
         donations[donationCount] = donation;
@@ -227,20 +237,31 @@ public class DonationManager {
 
             while ((line = reader.readLine()) != null) {
 
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
                 String[] data = line.split("\\|", -1);
 
-                if (data.length == 9) {
+                // Accept old 9-field lines (empty description)
+                // and new 10-field lines with a description (D3)
+                if (data.length >= 9) {
 
-                    FoodDonation donation = new FoodDonation(
-                            data[0], data[1], data[2], data[3],
-                            Integer.parseInt(data[4]), data[6], data[7]);
+                    try {
+                        FoodDonation donation = new FoodDonation(
+                                data[0], data[1], data[2], data[3],
+                                Integer.parseInt(data[4]),
+                                Integer.parseInt(data[5]),
+                                data[6], data[7], data[8],
+                                data.length > 9 ? data[9] : "");
 
-                   
-                    donation.setRemainingQuantity(Integer.parseInt(data[5]));
-                    donation.setStatus(data[8]);
-
-                    donations[donationCount] = donation;
-                    donationCount++;
+                        donations[donationCount] = donation;
+                        donationCount++;
+                    } catch (NumberFormatException e) {
+                        System.out.println("Invalid donation record: " + line);
+                    }
+                } else {
+                    System.out.println("Invalid donation format: " + line);
                 }
             }
 
@@ -322,6 +343,68 @@ public class DonationManager {
                     && donations[i].getCategory().equalsIgnoreCase(category)) {
                 all[n] = donations[i];
                 n++;
+            }
+        }
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[i];
+        }
+        return result;
+    }
+
+    // ---------- Search and expiry filter (D2, donor donations screen) ----------
+
+    // Search donations by food name (case-insensitive, partial match).
+    // Blank query returns everything.
+    public FoodDonation[] searchDonations(String query) {
+        if (query == null || query.isBlank()) {
+            return getAllDonations();
+        }
+        String q = query.trim().toLowerCase();
+        FoodDonation[] all = new FoodDonation[donationCount];
+        int n = 0;
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i] != null
+                    && donations[i].getFoodName().toLowerCase().contains(q)) {
+                all[n] = donations[i];
+                n++;
+            }
+        }
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[i];
+        }
+        return result;
+    }
+
+    // Filter donations by expiry: returns donations whose expiry date is
+    // ON OR BEFORE the given date (dd-MM-yyyy). Blank or invalid date
+    // returns everything.
+    public FoodDonation[] getDonationsExpiringBy(String dateString) {
+        if (dateString == null || dateString.isBlank()) {
+            return getAllDonations();
+        }
+        java.time.LocalDate cutoff;
+        try {
+            cutoff = java.time.LocalDate.parse(dateString, model.FoodDonation.DATE_FORMAT);
+        } catch (Exception e) {
+            return getAllDonations();
+        }
+        FoodDonation[] all = new FoodDonation[donationCount];
+        int n = 0;
+        for (int i = 0; i < donationCount; i++) {
+            if (donations[i] == null) {
+                continue;
+            }
+            try {
+                java.time.LocalDate expiry = java.time.LocalDate.parse(
+                        donations[i].getExpiryDate(), model.FoodDonation.DATE_FORMAT);
+                if (!expiry.isAfter(cutoff)) {
+                    all[n] = donations[i];
+                    n++;
+                }
+            } catch (Exception e) {
+                // unreadable expiry date: skip the donation
             }
         }
         FoodDonation[] result = new FoodDonation[n];
