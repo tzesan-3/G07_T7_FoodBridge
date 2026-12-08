@@ -1,7 +1,5 @@
-Example
-
-A001|Angel|Angel@test.com|123456|Donor|Individual
-D002|Donor1|donor@gmail.com|donor1234|Donor|Organisation
-
-
-recipient1|R001|r001@gmail.com|r001|Recipient|-
+U001|Sweet Bakery|sweet@test.com|123456|Donor|Organisation
+U002|Ali|ali@test.com|123456|Donor|Individual
+U003|Food Bank KL|foodbank@test.com|123456|Recipient|Charity
+U004|Pertubuhan PJ|ngo@test.com|123456|Recipient|Charity
+U005|Community Shah Alam|csa@test.com|123456|Recipient|-
