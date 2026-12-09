@@ -103,5 +103,29 @@ public class WebServer {
         System.out.println("Open http://localhost:8080 in your browser.");
         System.out.println("Frontend files are served from: " + webRoot);
         System.out.println("Press Ctrl+C to stop.");
+
+        openBrowser("http://localhost:8080");
+    }
+
+    // Open the site in the default browser so pressing Run in NetBeans
+    // shows the frontend immediately.
+    private static void openBrowser(String url) {
+        try {
+            if (java.awt.Desktop.isDesktopSupported()
+                    && java.awt.Desktop.getDesktop()
+                            .isSupported(java.awt.Desktop.Action.BROWSE)) {
+                java.awt.Desktop.getDesktop().browse(
+                        new java.net.URI(url));
+                System.out.println("Browser opened automatically at " + url);
+            } else {
+                System.out.println(
+                        "Auto-open not supported on this system. "
+                        + "Please open " + url + " manually.");
+            }
+        } catch (Exception e) {
+            System.out.println("Could not auto-open the browser ("
+                    + e.getMessage() + "). Please open " + url
+                    + " manually.");
+        }
     }
 }
