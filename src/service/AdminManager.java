@@ -20,7 +20,7 @@ public class AdminManager {
     public void createDefaultAdmin() {
 
         admin = new Admin(
-            "A002",
+            "A001",
             "System Admin",
             "admin@foodbridge.com",
             "admin123"

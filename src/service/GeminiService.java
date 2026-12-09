@@ -303,6 +303,15 @@ public class GeminiService {
         }
         if (q.contains("expiry") || q.contains("expire")
                 || q.contains("expired")) {
+            // Questions asking WHICH food expires must be answered from
+            // live data by the AI, not with the static explanation.
+            if (q.contains("which") || q.contains("what food")
+                    || q.contains("who") || q.contains("name")
+                    || q.contains("specific") || q.contains("list")
+                    || q.contains("soon") || q.contains("soonest")
+                    || q.contains("next")) {
+                return null;
+            }
             return "Expiry labels: RED means the food expires within "
                     + "1 day, ORANGE means 2-3 days, GREEN means more than "
                     + "3 days. Donations past their expiry date are marked "

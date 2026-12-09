@@ -36,7 +36,7 @@ import service.FoodImageService;
 
 /**
  * All /api/ endpoints. This layer ONLY translates JSON to manager calls
- * and manager results back to JSON — every business rule stays in the
+ * and manager results back to JSON â€” every business rule stays in the
  * existing backend services (course requirement).
  *
  * Error convention: any IllegalArgumentException /
@@ -95,7 +95,7 @@ public class ApiHandler implements HttpHandler {
         String path = ex.getRequestURI().getPath();
         String method = ex.getRequestMethod();
         try {
-            // OPTIONS preflight from the browser (CORS) — answer and stop.
+            // OPTIONS preflight from the browser (CORS) â€” answer and stop.
             if (method.equals("OPTIONS")) {
                 addCors(ex);
                 ex.sendResponseHeaders(204, -1);
@@ -355,7 +355,7 @@ public class ApiHandler implements HttpHandler {
         }
         File temp = base64ToTempFile(photo, userId + "_profile");
         try {
-            // The built-in admin (A002) is not stored in users.txt, so
+            // The built-in admin (A001) is not stored in users.txt, so
             // handle the profile picture through AdminManager instead.
             if (adminManager.getAdmin() != null
                     && userId.equals(adminManager.getAdmin().getUserID())) {
@@ -444,7 +444,7 @@ public class ApiHandler implements HttpHandler {
 
     // ============================ Requests ============================
 
-    // POST /api/donations/update — edit a donor's own listing
+    // POST /api/donations/update â€” edit a donor's own listing
     private void updateDonation(HttpExchange ex) throws Exception {
         Json.JsonObj body = Http.readJson(ex);
         String donationId = body.getString("donationID", "");
@@ -482,7 +482,7 @@ public class ApiHandler implements HttpHandler {
         Http.ok(ex, donationJson(d));
     }
 
-    // POST /api/donations/remove — delete a donor's own listing
+    // POST /api/donations/remove â€” delete a donor's own listing
     private void removeDonation(HttpExchange ex) throws Exception {
         Json.JsonObj body = Http.readJson(ex);
         String donationId = body.getString("donationID", "");
@@ -905,7 +905,7 @@ public class ApiHandler implements HttpHandler {
     // ============================ AI matcher ============================
 
     /**
-     * POST /api/match — rule-based donation matching (the AI feature,
+     * POST /api/match â€” rule-based donation matching (the AI feature,
      * 100-point scoring: category 30 + quantity 25 + location 20 + expiry 25).
      */
     private void matchDonations(HttpExchange ex) throws Exception {
@@ -968,7 +968,9 @@ public class ApiHandler implements HttpHandler {
                     + ", still available: " + (qty != null && qty.length > 1 ? qty[1] : 0)
                     + "\nRequests received: " + donationStatsRequestsReceived(userId)
                     + "\nCommunity requests open: "
-                    + donorStats.getOpenCommunityRequests().length;
+                    + donorStats.getOpenCommunityRequests().length
+                    + "\nMy donation items (name | category | status | expiry date | units left): "
+                    + myDonationItems(userId);
         }
         if ("Recipient".equalsIgnoreCase(role)) {
             int[] counts = recipientStats.getMyRequestCounts(userId);
@@ -979,9 +981,48 @@ public class ApiHandler implements HttpHandler {
                     + ", cancelled " + (counts != null && counts.length > 2 ? counts[2] : 0) + ")"
                     + "\nUnits received: " + recipientStats.getUnitsReceived(userId)
                     + "\nAvailable food right now: "
-                    + donationManager.getAvailableDonations().length + " donations";
+                    + donationManager.getAvailableDonations().length + " donations"
+                    + "\nMy requests (food | status | qty | collection date/time): "
+                    + myRequestItems(userId);
         }
         return adminStats.getSummaryText();
+    }
+
+    /** One line per donation of this donor, for the AI chat context. */
+    private String myDonationItems(String donorId) {
+        FoodDonation[] list = donationManager.getDonationsByDonor(donorId);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.length; i++) {
+            if (list[i] == null) {
+                continue;
+            }
+            sb.append("\n- ").append(list[i].getFoodName())
+                    .append(" | ").append(list[i].getCategory())
+                    .append(" | ").append(list[i].getStatus())
+                    .append(" | expires ").append(list[i].getExpiryDate())
+                    .append(" | ").append(list[i].getRemainingQuantity())
+                    .append(" left");
+        }
+        return sb.length() == 0 ? "none" : sb.toString();
+    }
+
+    /** One line per request of this recipient, for the AI chat context. */
+    private String myRequestItems(String recipientId) {
+        DonationRequest[] list = requestManager.getRecipientRequests(recipientId);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.length; i++) {
+            if (list[i] == null) {
+                continue;
+            }
+            FoodDonation food = donationManager.findDonationByID(
+                    list[i].getDonationId());
+            sb.append("\n- ")
+                    .append(food != null ? food.getFoodName() : list[i].getDonationId())
+                    .append(" | ").append(list[i].getStatus())
+                    .append(" | ").append(list[i].getQuantity())
+                    .append(" units");
+        }
+        return sb.length() == 0 ? "none" : sb.toString();
     }
 
     private int donationStatsRequestsReceived(String donorId) {
