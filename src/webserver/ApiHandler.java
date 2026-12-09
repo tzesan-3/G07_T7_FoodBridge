@@ -741,10 +741,33 @@ public class ApiHandler implements HttpHandler {
             Http.sendError(ex, 400, "userID is required.");
             return;
         }
+        // Admin accounts see every notification (activity for the whole
+        // platform), everyone else sees only their own.
+        User adminUser = findUser(userId);
+        boolean isAdmin = (adminUser != null
+                && "Admin".equalsIgnoreCase(adminUser.getRole()))
+                || (adminManager.getAdmin() != null
+                && userId.equals(adminManager.getAdmin().getUserID()));
         String filter = Http.query(ex, "filter");
-        Notification[] list = (filter != null && !filter.isBlank())
-                ? notificationManager.getNotifications(userId, filter)
-                : notificationManager.getNotifications(userId);
+        Notification[] list;
+        if (isAdmin) {
+            Notification[] recent = notificationManager.getRecentActivity(Integer.MAX_VALUE);
+            list = recent;
+            if (filter != null && "Unread".equalsIgnoreCase(filter)) {
+                Notification[] unreadOnly = new Notification[recent.length];
+                int n = 0;
+                for (int i = 0; i < recent.length; i++) {
+                    if (recent[i] != null && !recent[i].isRead()) {
+                        unreadOnly[n++] = recent[i];
+                    }
+                }
+                list = java.util.Arrays.copyOf(unreadOnly, n);
+            }
+        } else {
+            list = (filter != null && !filter.isBlank())
+                    ? notificationManager.getNotifications(userId, filter)
+                    : notificationManager.getNotifications(userId);
+        }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < list.length; i++) {
             if (i > 0) {
