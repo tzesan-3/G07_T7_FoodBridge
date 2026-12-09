@@ -355,6 +355,15 @@ public class ApiHandler implements HttpHandler {
         }
         File temp = base64ToTempFile(photo, userId + "_profile");
         try {
+            // The built-in admin (A002) is not stored in users.txt, so
+            // handle the profile picture through AdminManager instead.
+            if (adminManager.getAdmin() != null
+                    && userId.equals(adminManager.getAdmin().getUserID())) {
+                String path = adminManager.uploadProfilePicture(temp);
+                Http.ok(ex, Json.object(new String[][]{
+                        {"photoPath", Json.str("/" + path)}}));
+                return;
+            }
             String path = userManager.uploadProfilePicture(userId, temp);
             Http.ok(ex, Json.object(new String[][]{
                     {"photoPath", Json.str("/" + path)}}));
@@ -447,7 +456,7 @@ public class ApiHandler implements HttpHandler {
         }
         if (requestManager.hasActiveRequestsFor(donationId)) {
             Http.sendError(ex, 400,
-                    "This donation has active requests and cannot be edited.");
+                    "This donation has pending requests. Wait for them to be completed or cancelled before editing.");
             return;
         }
         String name = body.getString("foodName", "").trim();

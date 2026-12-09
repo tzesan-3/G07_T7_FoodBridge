@@ -13,6 +13,7 @@ public class AdminManager {
 
     public AdminManager() {
         createDefaultAdmin();
+        loadAdminPhoto();
     }
 
     // Create default Admin account
@@ -24,6 +25,44 @@ public class AdminManager {
             "admin@foodbridge.com",
             "admin123"
         );
+    }
+
+    // Store the admin's profile picture and remember its path.
+    public String uploadProfilePicture(java.io.File photo) {
+        PhotoUploadService photoService = new PhotoUploadService();
+        String path = photoService.storePhoto(photo, admin.getUserID() + "_profile");
+        admin.setProfilePic(path);
+        saveAdminPhoto(path);
+        return path;
+    }
+
+    // Persist the admin's picture path in data/admin_photo.txt so it
+    // survives restarts (the admin is not stored in users.txt).
+    private void saveAdminPhoto(String path) {
+        try (java.io.PrintWriter w = new java.io.PrintWriter(
+                new java.io.FileWriter("data/admin_photo.txt"))) {
+            w.println(admin.getUserID() + "|" + path);
+        } catch (java.io.IOException e) {
+            System.out.println("Could not save admin photo path: " + e.getMessage());
+        }
+    }
+
+    // Load the saved admin photo path at startup.
+    public void loadAdminPhoto() {
+        java.io.File f = new java.io.File("data/admin_photo.txt");
+        if (!f.exists()) {
+            return;
+        }
+        try (java.util.Scanner r = new java.util.Scanner(f)) {
+            if (r.hasNextLine()) {
+                String[] parts = r.nextLine().trim().split("\\|", -1);
+                if (parts.length >= 2 && parts[0].equals(admin.getUserID())) {
+                    admin.setProfilePic(parts[1]);
+                }
+            }
+        } catch (java.io.IOException e) {
+            System.out.println("Could not load admin photo path: " + e.getMessage());
+        }
     }
 
     // Admin login
