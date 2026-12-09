@@ -214,6 +214,107 @@ public class CollectionManager {
         return true;
     }
 
+    // ---------- Missed-collection scan (C2) ----------
+
+    // Grace period after the scheduled time before a collection counts
+    // as missed: 3 hours.
+    public static final int MISSED_GRACE_HOURS = 3;
+
+    // Auto-cancel every scheduled booking whose collection time passed
+    // more than 3 hours ago without the food being received (C2).
+    // Run on startup and on screen refreshes, like the expiry scan.
+    //
+    // For each missed collection:
+    //   - request becomes Cancelled (the recipient sees it in their list)
+    //   - booking is removed
+    //   - the reserved quantity returns to the donation - UNLESS the
+    //     donation expired or completed meanwhile (expired food never
+    //     restocks, matching restoreQuantity's guard)
+    //   - recipient, donor and admin are notified with the reason
+    //
+    // Returns the number of missed collections processed.
+    public int processMissedCollections() {
+        int processed = 0;
+
+        // Snapshot the missed request IDs first; cancelling modifies
+        // the bookings array while we iterate over it
+        String[] missedRequestIDs = new String[count];
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            if (bookings[i] != null && bookings[i].isMissed(MISSED_GRACE_HOURS)) {
+                missedRequestIDs[n] = bookings[i].getRequestID();
+                n++;
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            String requestID = missedRequestIDs[i];
+            DonationRequest request = requestManager != null
+                    ? requestManager.getRequest(requestID) : null;
+            if (request == null || !"Pending".equals(request.getStatus())) {
+                // request already finished or gone: just drop the booking
+                removeBooking(requestID);
+                continue;
+            }
+
+            CollectionBooking booking = getBookingByRequest(requestID);
+            String scheduledFor = booking != null
+                    ? booking.getCollectionDate() + " " + booking.getCollectionTime()
+                    : "the scheduled time";
+
+            FoodDonation food = donationManager != null
+                    ? donationManager.findDonationByID(request.getDonationId()) : null;
+
+            try {
+                forceCancelForMissedCollection(request);
+            } catch (Exception e) {
+                System.out.println("Could not auto-cancel " + requestID
+                        + ": " + e.getMessage());
+                continue;
+            }
+            removeBooking(requestID);
+            processed++;
+
+            String restockedNote = "";
+            if (food != null) {
+                boolean restocked = "AVAILABLE".equals(food.getStatus())
+                        || "RESERVED".equals(food.getStatus());
+                restockedNote = restocked
+                        ? " The quantity was returned to the available food."
+                        : " The food expired meanwhile and cannot be restocked.";
+            }
+
+            // Recipient: the request now shows Cancelled, explain why
+            fireNotification(request.getRecipientId(), Notification.CANCELLED,
+                    "Your request " + requestID + " was cancelled: collection "
+                            + "window missed (scheduled " + scheduledFor + ")."
+                            + restockedNote);
+
+            // Donor: their food is free again (or expired)
+            if (food != null) {
+                fireNotification(food.getDonorID(), Notification.CANCELLED,
+                        "Recipient " + request.getRecipientId()
+                                + " missed the collection for " + requestID
+                                + " (scheduled " + scheduledFor + ")."
+                                + restockedNote);
+            }
+
+            // Admin: monitoring view of the incident
+            fireNotification("admin", Notification.INFO,
+                    "Missed collection: request " + requestID + " ("
+                            + request.getRecipientId() + ", scheduled "
+                            + scheduledFor + ") was auto-cancelled."
+                            + restockedNote);
+        }
+
+        return processed;
+    }
+
+    private void forceCancelForMissedCollection(DonationRequest request)
+            throws exception.InvalidRequestException {
+        requestManager.forceCancel(request.getRequestId());
+    }
+
     // ---------- Queries ----------
     public CollectionBooking getBookingByRequest(String requestID) {
         int index = findIndexByRequest(requestID);

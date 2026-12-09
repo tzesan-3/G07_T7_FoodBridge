@@ -173,9 +173,7 @@ public class RequestManager {
                             + requests[index].getRequestId() + ").");
         }
     }
-    // Cancel a pending request: the request is KEPT and marked as
-    // "Cancelled" so the history is preserved (3-status design).
-    // The reserved quantity is returned to the donation.
+
     public void cancelRequest(String req, String rcpt)
             throws InvalidRequestException {
         if (!safeToSave) {
@@ -193,6 +191,16 @@ public class RequestManager {
 
         if (!requests[index].getStatus().equals("Pending")) {
             throw new InvalidRequestException("Only pending requests can be cancelled.");
+        }
+        if (collectionManager != null) {
+            model.CollectionBooking booking =
+                    collectionManager.getBookingByRequest(req);
+            if (booking != null
+                    && model.CollectionBooking.STAGE_SCHEDULED.equals(booking.getStage())) {
+                throw new InvalidRequestException(
+                        "This request has a scheduled collection. "
+                        + "Please contact the admin to cancel it.");
+            }
         }
         if (donationManager == null) {
             throw new InvalidRequestException("DonationManager is not connected.");
@@ -246,6 +254,56 @@ public class RequestManager {
            }
     }
 
+    public void forceCancel(String req)
+            throws InvalidRequestException {
+        if (!safeToSave) {
+            throw new InvalidRequestException("Request storage is not ready.");
+        }
+
+        int index = searchRequest(req);
+        if (index == -1) {
+            throw new InvalidRequestException("Request not found.");
+        }
+        if (!requests[index].getStatus().equals("Pending")) {
+            throw new InvalidRequestException("Only pending requests can be cancelled.");
+        }
+        if (donationManager == null) {
+            throw new InvalidRequestException("DonationManager is not connected.");
+        }
+
+        FoodDonation food = donationManager.findDonationByID(
+                requests[index].getDonationId());
+        if (food == null) {
+            throw new InvalidRequestException("Donation not found.");
+        }
+        int qty = requests[index].getQuantity();
+        if (qty > food.getQuantity() - food.getRemainingQuantity()) {
+            throw new InvalidRequestException("Unable to restore reserved quantity.");
+        }
+
+        int oldQuantity = food.getRemainingQuantity();
+        String oldStatus = food.getStatus();
+
+        requests[index].setStatus("Cancelled");
+        food.restoreQuantity(qty);
+        updateDonationStatus(food);
+
+        if (!donationManager.saveDonations()) {
+            requests[index].setStatus("Pending");
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException("Unable to save donation.");
+        }
+        if (!saveRequests()) {
+            requests[index].setStatus("Pending");
+            food.setRemainingQuantity(oldQuantity);
+            food.setStatus(oldStatus);
+            restoreDonationFile();
+            throw new InvalidRequestException("Unable to cancel request.");
+        }
+    }
+
     // Find the index of a request
     private int searchRequest(String req) {
         for (int i = 0; i < count; i++) {
@@ -275,9 +333,6 @@ public class RequestManager {
         return result;
     }
 
-    // Filter requests by the food category of their donation (A8).
-    // "All" or blank returns everything. Requests for removed donations
-    // are included only when the filter is "All".
     public DonationRequest[] getRequestsByCategory(String category,
                                                    DonationManager donationManager) {
         if (category == null || category.isBlank()
@@ -519,6 +574,11 @@ public class RequestManager {
 
     // Automatically update donation status
     private void updateDonationStatus(FoodDonation food) {
+        // EXPIRED and COMPLETED are terminal states: expired food never
+        // restocks, and a fully allocated donation stays completed
+        if ("EXPIRED".equals(food.getStatus())) {
+            return;
+        }
         if (hasPendingRequests(food.getDonationID())) {
             food.setStatus("RESERVED");
         } else if (food.getRemainingQuantity() == 0) {
