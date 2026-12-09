@@ -173,13 +173,15 @@ public class RequestManager {
                             + requests[index].getRequestId() + ").");
         }
     }
-    // Cancel a pending request
+    // Cancel a pending request: the request is KEPT and marked as
+    // "Cancelled" so the history is preserved (3-status design).
+    // The reserved quantity is returned to the donation.
     public void cancelRequest(String req, String rcpt)
             throws InvalidRequestException {
         if (!safeToSave) {
             throw new InvalidRequestException("Request storage is not ready.");
         }
-        
+
         int index = searchRequest(req);
         if (index == -1) {
             throw new InvalidRequestException("Request not found.");
@@ -198,31 +200,24 @@ public class RequestManager {
        String donation = requests[index].getDonationId();
        int qty = requests[index].getQuantity();
        FoodDonation food =donationManager.findDonationByID(donation);
-       
+
        if (food == null) {
            throw new InvalidRequestException("Donation not found.");
        }
        if (qty > food.getQuantity() - food.getRemainingQuantity()) {
            throw new InvalidRequestException("Unable to restore reserved quantity.");
        }
-       DonationRequest cancelled = requests[index];
+
        int oldQuantity = food.getRemainingQuantity();
        String oldStatus = food.getStatus();
-       for (int i = index; i < count - 1; i++) {
-           requests[i] = requests[i + 1];
-       }
-       
-       count--;
-       requests[count] = null;
+
+       // Mark Cancelled instead of deleting the row
+       requests[index].setStatus("Cancelled");
+
        food.restoreQuantity(qty);
        updateDonationStatus(food);
         if (!donationManager.saveDonations()) {
-            for (int i = count; i > index; i--) {
-            requests[i] = requests[i - 1];
-            }
-            requests[index] = cancelled;
-            count++;
-
+            requests[index].setStatus("Pending");
             food.setRemainingQuantity(oldQuantity);
             food.setStatus(oldStatus);
 
@@ -230,13 +225,9 @@ public class RequestManager {
 
             throw new InvalidRequestException("Unable to save donation.");
         }
-        
+
            if (!saveRequests()) {
-               for (int i = count; i > index; i--) {
-               requests[i] = requests[i - 1];
-               }
-               requests[index] = cancelled;
-               count++;
+               requests[index].setStatus("Pending");
                food.setRemainingQuantity(oldQuantity);
                food.setStatus(oldStatus);
                restoreDonationFile();
@@ -247,11 +238,11 @@ public class RequestManager {
            fireNotification(food.getDonorID(), Notification.CANCELLED,
                    "Recipient " + rcpt + " cancelled their request for "
                            + qty + " units of " + food.getFoodName()
-                           + " (" + cancelled.getRequestId() + ").");
+                           + " (" + req + ").");
 
            // Remove the collection booking as well (D4)
            if (collectionManager != null) {
-               collectionManager.removeBooking(cancelled.getRequestId());
+               collectionManager.removeBooking(req);
            }
     }
 

@@ -115,6 +115,32 @@ public class FeedbackManager {
         return count;
     }
 
+    // ---------- Feedback-unlock rule (R2) ----------
+
+    // Set by Main so the unlock rule can check completed requests
+    private RequestManager requestManager;
+
+    public void setRequestManager(RequestManager manager) {
+        this.requestManager = manager;
+    }
+
+    // True when the user may leave feedback: they must have received
+    // food at least once (>= 1 Completed request). The frontend uses
+    // this to enable or disable the feedback form.
+    public boolean canLeaveFeedback(String userID) {
+        if (requestManager == null) {
+            return false;
+        }
+        model.DonationRequest[] mine =
+                requestManager.getRecipientRequests(userID);
+        for (int i = 0; i < mine.length; i++) {
+            if (mine[i] != null && "Completed".equals(mine[i].getStatus())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private int findIndex(String fbID) {
         for (int i = 0; i < count; i++) {
             if (feedbacks[i] != null && feedbacks[i].getFbID().equals(fbID)) {

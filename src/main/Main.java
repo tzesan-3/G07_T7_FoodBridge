@@ -14,6 +14,7 @@ import service.AnnouncementManager;
 import service.AdminStatsManager;
 import service.GeminiService;
 import service.CollectionManager;
+import service.RecipientStatsManager;
 
 import gui.LoginFrame;
 
@@ -35,6 +36,9 @@ public class Main {
                     donationManager, requestManager, userManager);
             GeminiService geminiService = new GeminiService();
             CollectionManager collectionManager = new CollectionManager();
+            RecipientStatsManager recipientStats = new RecipientStatsManager(
+                    donationManager, requestManager,
+                    collectionManager, announcementManager);
 
             // Load existing data
             FileManager.loadUsers(userManager);
@@ -46,20 +50,18 @@ public class Main {
             donationManager.setNotificationManager(notificationManager);
             announcementManager.setNotificationManager(notificationManager);
 
-            // Collection bookings (D4)
+            // Collection bookings
             collectionManager.setRequestManager(requestManager);
             collectionManager.setDonationManager(donationManager);
             collectionManager.setUserManager(userManager);
             collectionManager.setNotificationManager(notificationManager);
             requestManager.setCollectionManager(collectionManager);
+            feedbackManager.setRequestManager(requestManager);
 
-            // Mark past-expiry donations as EXPIRED on startup
-            // and notify their donors
             notificationManager.notifyExpiredDonations(
                     donationManager.markExpiredDonations());
 
-            // Tell the admin whether the AI features are live (Gemini key
-            // found) or running in rule-based fallback mode
+            // Tell the admin whether the AI features are liv
             if (geminiService.isConfigured()) {
                 notificationManager.notify("admin", "INFO",
                         "AI features are LIVE: Gemini API key detected.");
