@@ -127,6 +127,10 @@ public class ApiHandler implements HttpHandler {
                 listDonations(ex);
             } else if (route.equals("POST /api/donations")) {
                 addDonation(ex);
+            } else if (route.equals("POST /api/donations/update")) {
+                updateDonation(ex);
+            } else if (route.equals("POST /api/donations/remove")) {
+                removeDonation(ex);
             } else if (route.equals("GET /api/requests")) {
                 listRequests(ex);
             } else if (route.equals("POST /api/requests")) {
@@ -397,6 +401,7 @@ public class ApiHandler implements HttpHandler {
         Json.JsonObj body = Http.readJson(ex);
         String donorId = body.getString("donorID", "");
         String photo = body.getString("photo");
+        String photoUrl = body.getString("photoUrl");
         File photoFile = null;
         try {
             if (photo != null && !photo.isBlank() && photo.startsWith("data:image/")) {
@@ -412,12 +417,82 @@ public class ApiHandler implements HttpHandler {
                     body.getString("location", ""),
                     body.getString("description", ""),
                     photoFile);
+            // Keep the reference photo found by the image search (URL or
+            // bundled category image) so it still shows after publishing.
+            if (photoFile == null && photoUrl != null && !photoUrl.isBlank()) {
+                donation.setPhotoPath(photoUrl);
+                donationManager.saveDonations();
+            }
             Http.ok(ex, donationJson(donation));
         } finally {
             if (photoFile != null) {
                 photoFile.delete();
             }
         }
+    }
+
+    // ============================ Requests ============================
+
+    // POST /api/donations/update — edit a donor's own listing
+    private void updateDonation(HttpExchange ex) throws Exception {
+        Json.JsonObj body = Http.readJson(ex);
+        String donationId = body.getString("donationID", "");
+        String donorId = body.getString("donorID", "");
+        FoodDonation d = donationManager.findDonationByID(donationId);
+        if (d == null || !d.getDonorID().equals(donorId)) {
+            Http.sendError(ex, 403, "This donation is not yours.");
+            return;
+        }
+        if (requestManager.hasActiveRequestsFor(donationId)) {
+            Http.sendError(ex, 400,
+                    "This donation has active requests and cannot be edited.");
+            return;
+        }
+        String name = body.getString("foodName", "").trim();
+        String expiry = Http.toBackendDate(body.getString("expiry", ""));
+        String location = body.getString("location", "").trim();
+        if (name.isBlank() || location.isBlank()) {
+            Http.sendError(ex, 400,
+                    "Food name and location cannot be empty.");
+            return;
+        }
+        d.setFoodName(name);
+        d.setExpiryDate(expiry);
+        d.setLocation(location);
+        if ("EXPIRED".equals(d.getStatus())) {
+            d.setStatus("AVAILABLE");
+        }
+        donationManager.saveDonations();
+        if (notificationManager != null) {
+            notificationManager.notify("admin", Notification.NEW_REQUEST,
+                    "Donor " + donorId + " updated donation " + name
+                            + " (" + donationId + ").");
+        }
+        Http.ok(ex, donationJson(d));
+    }
+
+    // POST /api/donations/remove — delete a donor's own listing
+    private void removeDonation(HttpExchange ex) throws Exception {
+        Json.JsonObj body = Http.readJson(ex);
+        String donationId = body.getString("donationID", "");
+        String donorId = body.getString("donorID", "");
+        FoodDonation d = donationManager.findDonationByID(donationId);
+        if (d == null || !d.getDonorID().equals(donorId)) {
+            Http.sendError(ex, 403, "This donation is not yours.");
+            return;
+        }
+        if (requestManager.hasActiveRequestsFor(donationId)) {
+            Http.sendError(ex, 400,
+                    "Cannot remove a donation with active requests.");
+            return;
+        }
+        if (!donationManager.removeDonation(donationId)) {
+            Http.sendError(ex, 400,
+                    "This donation could not be removed.");
+            return;
+        }
+        Http.ok(ex, Json.object(new String[][]{
+                {"removed", Json.str(donationId)}}));
     }
 
     // ============================ Requests ============================
@@ -847,7 +922,9 @@ public class ApiHandler implements HttpHandler {
             return;
         }
         String category = Http.query(ex, "category");
-        String src = imageService.getImageFor(q,
+        // SerpAPI live photo first (when key configured), falling back to
+        // the bundled offline category illustration.
+        String src = imageService.getEnhancedImageFor(q,
                 category == null ? "Other" : category);
         if (src == null || src.isBlank()) {
             String reason = imageService.getLastError() != null

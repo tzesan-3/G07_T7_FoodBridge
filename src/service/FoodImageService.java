@@ -139,15 +139,40 @@ public class FoodImageService {
         }
     }
 
-    // Extract the first "thumbnail" value from the SerpAPI JSON
-    // response without any external JSON library.
+    // Extract the first image URL from the SerpAPI JSON response
+    // without any external JSON library. Prefers the full-resolution
+    // "original" image; falls back to the small "thumbnail" only if
+    // no original URL is present.
     private String extractFirstThumbnail(String json) {
-        String marker = "\"thumbnail\":\"";
-        int start = json.indexOf(marker);
-        if (start == -1) {
+        String original = extractFirstStringField(json, "original");
+        if (original != null) {
+            return original;
+        }
+        return extractFirstStringField(json, "thumbnail");
+    }
+
+    // Return the first value of the given JSON string field, handling
+    // SerpAPI's pretty-printed output ("field": "value").
+    private String extractFirstStringField(String json, String field) {
+        String marker = "\"" + field + "\"";
+        int idx = json.indexOf(marker);
+        if (idx == -1) {
             return null;
         }
-        start += marker.length();
+        int colon = json.indexOf(':', idx + marker.length());
+        if (colon == -1) {
+            return null;
+        }
+        int start = colon + 1;
+        while (start < json.length()
+                && (json.charAt(start) == ' ' || json.charAt(start) == '\n'
+                    || json.charAt(start) == '\r' || json.charAt(start) == '\t')) {
+            start++;
+        }
+        if (start >= json.length() || json.charAt(start) != '"') {
+            return null;
+        }
+        start++;
         StringBuilder sb = new StringBuilder();
         for (int i = start; i < json.length(); i++) {
             char c = json.charAt(i);
