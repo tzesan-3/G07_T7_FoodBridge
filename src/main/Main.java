@@ -57,9 +57,17 @@ public class Main {
             collectionManager.setNotificationManager(notificationManager);
             requestManager.setCollectionManager(collectionManager);
             feedbackManager.setRequestManager(requestManager);
+            userManager.setDonationManager(donationManager);
+            userManager.setRequestManager(requestManager);
 
             notificationManager.notifyExpiredDonations(
                     donationManager.markExpiredDonations());
+
+            // Expiry reminders for recipients holding pending requests
+            // on food that expires within 1 day
+            notificationManager.notifyRecipientExpiryReminders(
+                    donationManager.getUrgentReservedDonations(),
+                    requestManager);
 
             // Tell the admin whether the AI features are liv
             if (geminiService.isConfigured()) {

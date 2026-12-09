@@ -59,6 +59,33 @@ public class FoodImageService {
         return "data/images/placeholder.jpg";
     }
 
+    // Image priority with an uploaded photo (B7):
+    //   1. photo the donor uploaded for this donation (if any)
+    //   2. bundled category image (offline default)
+    //   3. placeholder
+    public String getImageFor(model.FoodDonation donation) {
+        String uploaded = donation.getPhotoPath();
+        if (uploaded != null && !uploaded.isBlank()
+                && new File(uploaded).exists()) {
+            return uploaded;
+        }
+        return getImageFor(donation.getFoodName(), donation.getCategory());
+    }
+
+    // Enhanced priority with an uploaded photo (B7):
+    //   1. photo the donor uploaded (if any)
+    //   2. SerpAPI exact-food photo (when key + network available)
+    //   3. bundled category image, then placeholder
+    public String getEnhancedImageFor(model.FoodDonation donation) {
+        String uploaded = donation.getPhotoPath();
+        if (uploaded != null && !uploaded.isBlank()
+                && new File(uploaded).exists()) {
+            return uploaded;   // donor's own photo always wins
+        }
+        return getEnhancedImageFor(donation.getFoodName(),
+                donation.getCategory());
+    }
+
     public String getEnhancedImageFor(String foodName, String category) {
         if (isSerpConfigured()) {
             String url = searchImage(foodName);

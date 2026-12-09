@@ -15,14 +15,24 @@ public class FoodAnnouncement {
     private String foodName;
     private String category;
     private int quantityNeeded;
-    private String area;       
-    private String notes;      
+    private String area;
+    private String notes;
     private String status;
-    private String dateCreated; 
+    private String dateCreated;
+    private int quantityReceived;  // donated towards this need so far (B4)
 
     public FoodAnnouncement(String annID, String recipientID, String foodName,
                             String category, int quantityNeeded, String area,
                             String notes, String status, String dateCreated) {
+        this(annID, recipientID, foodName, category, quantityNeeded, area,
+                notes, status, dateCreated, 0);
+    }
+
+    // Full constructor with received quantity (B4)
+    public FoodAnnouncement(String annID, String recipientID, String foodName,
+                            String category, int quantityNeeded, String area,
+                            String notes, String status, String dateCreated,
+                            int quantityReceived) {
         this.annID = annID;
         this.recipientID = recipientID;
         this.foodName = foodName;
@@ -32,6 +42,7 @@ public class FoodAnnouncement {
         this.notes = notes;
         this.status = status;
         this.dateCreated = dateCreated;
+        this.quantityReceived = quantityReceived < 0 ? 0 : quantityReceived;
     }
 
     // Create a new OPEN announcement dated today
@@ -88,16 +99,57 @@ public class FoodAnnouncement {
         return OPEN.equals(status) && quantityNeeded >= 10;
     }
 
+    // ---------- Partial fulfilment (B4) ----------
+
+    public int getQuantityReceived() {
+        return quantityReceived;
+    }
+
+    // Units still needed = original need minus everything donated so far
+    public int getQuantityRemaining() {
+        int remaining = quantityNeeded - quantityReceived;
+        return remaining < 0 ? 0 : remaining;
+    }
+
+    // Progress fraction 0..1 for progress bars
+    public double getProgress() {
+        if (quantityNeeded <= 0) {
+            return 0;
+        }
+        double p = (double) quantityReceived / quantityNeeded;
+        return p > 1 ? 1 : p;
+    }
+
+    // Record donated quantity towards this need. Returns true when the
+    // announcement just became fully fulfilled. The caller persists
+    // and notifies.
+    public boolean recordDonation(int quantity) {
+        if (quantity <= 0 || !OPEN.equals(status)) {
+            return false;
+        }
+        quantityReceived += quantity;
+        if (quantityReceived >= quantityNeeded) {
+            quantityReceived = quantityNeeded;
+            status = FULFILLED;
+            return true;   // just completed
+        }
+        return false;
+    }
+
+    // File format (10 fields):
+    // annID|recipientID|foodName|category|qtyNeeded|area|notes|status|date|qtyReceived
     public String toFileString() {
         return annID + "|" + recipientID + "|" + foodName + "|" + category + "|"
                 + quantityNeeded + "|" + area + "|" + notes + "|" + status
-                + "|" + dateCreated;
+                + "|" + dateCreated + "|" + quantityReceived;
     }
 
     @Override
     public String toString() {
         return foodName + " (" + category + ") x" + quantityNeeded
                 + " in " + area + " - " + status
-                + " [requested by " + recipientID + "]";
+                + " [requested by " + recipientID + "]"
+                + (quantityReceived > 0 ? " received " + quantityReceived
+                        + "/" + quantityNeeded : "");
     }
 }

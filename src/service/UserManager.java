@@ -218,11 +218,56 @@ public class UserManager {
 
             if (users[i].getUserID().equals(userID)) {
 
+                // Remove the old uploaded picture if a new path is set (B8)
+                String oldPic = users[i].getProfilePic();
+                if (profilePic != null && !profilePic.isBlank()
+                        && oldPic != null
+                        && oldPic.startsWith("data/photos/")
+                        && !oldPic.equals(profilePic)) {
+                    new PhotoUploadService().deletePhoto(oldPic);
+                }
+
                 users[i].updateProfile(phone, preferredArea, aboutMe, profilePic);
                 return rewriteUsersFile();
             }
         }
         return false;
+    }
+
+    // Upload a profile picture (B8): validates the file (PNG, JPEG or
+    // WebP, max 1 MB, real image content), stores it under
+    // data/photos/ and sets it as the user's profile picture.
+    // Throws IllegalArgumentException with a clear reason on failure.
+    public String uploadProfilePicture(String userID, java.io.File photo)
+            throws IllegalArgumentException {
+
+        User user = null;
+        for (int i = 0; i < userCount; i++) {
+            if (users[i] != null && users[i].getUserID().equals(userID)) {
+                user = users[i];
+                break;
+            }
+        }
+        if (user == null) {
+            throw new IllegalArgumentException("User not found.");
+        }
+
+        PhotoUploadService photoService = new PhotoUploadService();
+        String path = photoService.storePhoto(photo, userID + "_profile");
+
+        // Remove a previously uploaded picture, if any
+        String oldPic = user.getProfilePic();
+        if (oldPic != null && oldPic.startsWith("data/photos/")
+                && !oldPic.equals(path)) {
+            photoService.deletePhoto(oldPic);
+        }
+
+        user.setProfilePic(path);
+        if (!rewriteUsersFile()) {
+            throw new IllegalArgumentException(
+                    "Profile saved but users.txt could not be updated.");
+        }
+        return path;
     }
 
     // Reset a user's password (admin action, "forgot password" Option A).
@@ -370,5 +415,87 @@ public class UserManager {
             }
         }
         return null;
+    }
+
+    // ---------- Searchable accounts + activity counts (B5) ----------
+
+    // Set by Main so account rows can include activity counts
+    private DonationManager donationManager;
+    private RequestManager requestManager;
+
+    public void setDonationManager(DonationManager manager) {
+        this.donationManager = manager;
+    }
+
+    public void setRequestManager(RequestManager manager) {
+        this.requestManager = manager;
+    }
+
+    // Account table for the admin "manage users" screen, searchable by
+    // name, email or role (case-insensitive partial match; blank query
+    // returns all). Each row: userID, name, email, role, phone, area,
+    // pic, donationCount, requestCount, receivedCount - no password.
+    public String[][] searchUserRows(String query) {
+        String q = query == null ? "" : query.trim().toLowerCase();
+
+        String[][] all = new String[userCount][10];
+        int n = 0;
+        for (int i = 0; i < userCount; i++) {
+            User u = users[i];
+            if (u == null) {
+                continue;
+            }
+            if (!q.isEmpty()
+                    && !u.getname().toLowerCase().contains(q)
+                    && !u.getemail().toLowerCase().contains(q)
+                    && !u.getRole().toLowerCase().contains(q)) {
+                continue;
+            }
+            all[n][0] = u.getUserID();
+            all[n][1] = u.getname();
+            all[n][2] = u.getemail();
+            all[n][3] = u.getRole();
+            all[n][4] = u.getPhone();
+            all[n][5] = u.getPreferredArea();
+            all[n][6] = u.getProfilePic();
+            all[n][7] = String.valueOf(countDonationsBy(u.getUserID()));
+            all[n][8] = String.valueOf(countRequestsBy(u.getUserID()));
+            all[n][9] = String.valueOf(countCompletedRequestsBy(u.getUserID()));
+            n++;
+        }
+
+        String[][] result = new String[n][10];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[i];
+        }
+        return result;
+    }
+
+    private int countDonationsBy(String userID) {
+        if (donationManager == null) {
+            return 0;
+        }
+        return donationManager.getDonationsByDonor(userID).length;
+    }
+
+    private int countRequestsBy(String userID) {
+        if (requestManager == null) {
+            return 0;
+        }
+        return requestManager.getRecipientRequests(userID).length;
+    }
+
+    private int countCompletedRequestsBy(String userID) {
+        if (requestManager == null) {
+            return 0;
+        }
+        model.DonationRequest[] mine = requestManager.getRecipientRequests(userID);
+        int n = 0;
+        for (int i = 0; i < mine.length; i++) {
+            if (mine[i] != null && "Completed".equals(mine[i].getStatus())) {
+                n++;
+            }
+        }
+        return n;
     }
 }

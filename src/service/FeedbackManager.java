@@ -32,10 +32,17 @@ public class FeedbackManager {
         }
     }
 
-    // Submit feedback: 1-5 stars plus an optional comment.
-    // Throws IllegalArgumentException on an invalid rating so the
-    // GUI layer can show a clear message (reuses exception handling marks).
+    // Submit feedback: 1-5 stars, a topic category and an optional comment.
+    // Throws IllegalArgumentException on invalid input so the GUI layer
+    // can show a clear message (reuses exception handling marks).
     public Feedback submitFeedback(String userID, int rating, String comment)
+            throws IllegalArgumentException {
+        return submitFeedback(userID, rating, comment, Feedback.CAT_OTHER);
+    }
+
+    // Submit feedback with a category (B1)
+    public Feedback submitFeedback(String userID, int rating, String comment,
+                                   String category)
             throws IllegalArgumentException {
 
         if (userID == null || userID.isBlank()) {
@@ -43,6 +50,12 @@ public class FeedbackManager {
         }
         if (rating < 1 || rating > 5) {
             throw new IllegalArgumentException("Rating must be between 1 and 5 stars.");
+        }
+        if (category != null && !category.isBlank()
+                && !Feedback.isValidCategory(category)) {
+            throw new IllegalArgumentException(
+                    "Category must be one of: Collection, Food Quality, "
+                            + "Communication, Suggestion, Complaint, Other.");
         }
         if (comment == null) {
             comment = "";
@@ -52,7 +65,8 @@ public class FeedbackManager {
             throw new IllegalArgumentException("Feedback storage is full.");
         }
 
-        Feedback fb = new Feedback(generateFbID(), userID, rating, comment);
+        Feedback fb = Feedback.createNow(generateFbID(), userID, rating,
+                comment, category);
         feedbacks[count] = fb;
         count++;
         saveFeedbacks();
@@ -113,6 +127,64 @@ public class FeedbackManager {
 
     public int getFeedbackCount() {
         return count;
+    }
+
+    // ---------- Admin review actions (B2) ----------
+
+    // Mark one feedback as reviewed (admin action)
+    public boolean markReviewed(String fbID) {
+        int index = findIndex(fbID);
+        if (index == -1) {
+            return false;
+        }
+        feedbacks[index].markReviewed();
+        return saveFeedbacks();
+    }
+
+    // Only unreviewed feedback, newest first (the admin's review queue)
+    public Feedback[] getUnreviewedFeedback() {
+        Feedback[] all = new Feedback[count];
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            if (feedbacks[i] != null && !feedbacks[i].isReviewed()) {
+                all[n] = feedbacks[i];
+                n++;
+            }
+        }
+        Feedback[] result = new Feedback[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[n - 1 - i];   // newest first
+        }
+        return result;
+    }
+
+    public int countUnreviewed() {
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            if (feedbacks[i] != null && !feedbacks[i].isReviewed()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // Count by category (chart data for the admin analytics).
+    // Rows: {category, count} in Feedback.getCategories() order.
+    public String[][] getCategoryCounts() {
+        String[] categories = Feedback.getCategories();
+        String[][] result = new String[categories.length][2];
+        for (int c = 0; c < categories.length; c++) {
+            int n = 0;
+            for (int i = 0; i < count; i++) {
+                if (feedbacks[i] != null
+                        && feedbacks[i].getCategory().equalsIgnoreCase(categories[c])) {
+                    n++;
+                }
+            }
+            result[c][0] = categories[c];
+            result[c][1] = String.valueOf(n);
+        }
+        return result;
     }
 
     // ---------- Feedback-unlock rule (R2) ----------
@@ -189,7 +261,9 @@ public class FeedbackManager {
                     continue;
                 }
                 String[] data = line.split("\\|", -1);
-                if (data.length == 5) {
+                // New 7-field format: ...|category|reviewed
+                // Old 5-field lines load with category "Other", not reviewed
+                if (data.length == 7 || data.length == 5) {
                     try {
                         int rating = Integer.parseInt(data[2]);
                         if (rating < 1 || rating > 5) {
@@ -199,8 +273,11 @@ public class FeedbackManager {
                         // Validate the stored timestamp so bad lines are skipped
                         LocalDateTime.parse(data[4],
                                 DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"));
+                        String category = data.length == 7 ? data[5] : Feedback.CAT_OTHER;
+                        boolean reviewed = data.length == 7 && data[6].equals("1");
                         feedbacks[count] = new Feedback(
-                                data[0], data[1], rating, data[3], data[4]);
+                                data[0], data[1], rating, data[3], data[4],
+                                category, reviewed);
                         count++;
                     } catch (Exception e) {
                         System.out.println("Invalid feedback record: " + line);

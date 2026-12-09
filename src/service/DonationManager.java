@@ -46,6 +46,17 @@ public class DonationManager {
                                     String expiryDate, String location,
                                     String description)
             throws InvalidDonationException {
+        return addDonation(donorID, foodName, category, quantity,
+                expiryDate, location, description, null);
+    }
+
+    // Add a donation with a description and an uploaded photo (B7).
+    // photo may be null: the donation then uses the category image.
+    public FoodDonation addDonation(String donorID, String foodName,
+                                    String category, int quantity,
+                                    String expiryDate, String location,
+                                    String description, java.io.File photo)
+            throws InvalidDonationException {
 
         // --- Validation: food name ---
         if (foodName == null || foodName.isBlank()) {
@@ -110,6 +121,15 @@ public class DonationManager {
                 donationID, donorID, foodName, category,
                 quantity, expiryDate, location, description
         );
+
+        // Store the uploaded photo, if any (B7). Validation happens
+        // inside PhotoUploadService with clear error messages.
+        if (photo != null) {
+            PhotoUploadService photoService = new PhotoUploadService();
+            String path = photoService.storePhoto(photo,
+                    donationID + "_photo");
+            donation.setPhotoPath(path);
+        }
 
         donations[donationCount] = donation;
         donationCount++;
@@ -243,8 +263,8 @@ public class DonationManager {
 
                 String[] data = line.split("\\|", -1);
 
-                // Accept old 9-field lines (empty description)
-                // and new 10-field lines with a description (D3)
+                // Accept old 9/10-field lines and new 11-field lines
+                // with a description (D3) and photo path (B7)
                 if (data.length >= 9) {
 
                     try {
@@ -253,7 +273,8 @@ public class DonationManager {
                                 Integer.parseInt(data[4]),
                                 Integer.parseInt(data[5]),
                                 data[6], data[7], data[8],
-                                data.length > 9 ? data[9] : "");
+                                data.length > 9 ? data[9] : "",
+                                data.length > 10 ? data[10] : "");
 
                         donations[donationCount] = donation;
                         donationCount++;
@@ -357,6 +378,13 @@ public class DonationManager {
     // Search donations by food name (case-insensitive, partial match).
     // Blank query returns everything.
     public FoodDonation[] searchDonations(String query) {
+        return searchDonations(query, false);
+    }
+
+    // Location-aware search (B6): when includeLocation is true the query
+    // also matches the collection location (e.g. "PJ" finds food in
+    // Petaling Jaya), not just the food name.
+    public FoodDonation[] searchDonations(String query, boolean includeLocation) {
         if (query == null || query.isBlank()) {
             return getAllDonations();
         }
@@ -364,8 +392,13 @@ public class DonationManager {
         FoodDonation[] all = new FoodDonation[donationCount];
         int n = 0;
         for (int i = 0; i < donationCount; i++) {
-            if (donations[i] != null
-                    && donations[i].getFoodName().toLowerCase().contains(q)) {
+            if (donations[i] == null) {
+                continue;
+            }
+            boolean nameMatch = donations[i].getFoodName().toLowerCase().contains(q);
+            boolean locationMatch = includeLocation
+                    && donations[i].getLocation().toLowerCase().contains(q);
+            if (nameMatch || locationMatch) {
                 all[n] = donations[i];
                 n++;
             }
@@ -416,9 +449,31 @@ public class DonationManager {
 
     // ---------- Expiry rule (A1) ----------
 
-    // Scan all donations; any past its expiry date becomes EXPIRED.
-    // Returns the newly-expired donations so callers can notify donors.
-    // Run this on startup and whenever the screens refresh.
+    // Expiry reminder scan for recipients (B6): finds donations that are
+    // RESERVED (someone has a pending request on them) and reach RED
+    // urgency (expires within 1 day). Returns them so callers can notify
+    // every recipient with a pending request on that donation.
+    public FoodDonation[] getUrgentReservedDonations() {
+        FoodDonation[] all = new FoodDonation[donationCount];
+        int n = 0;
+        for (int i = 0; i < donationCount; i++) {
+            FoodDonation d = donations[i];
+            if (d == null) {
+                continue;
+            }
+            if ("RESERVED".equals(d.getStatus())
+                    && "RED".equals(d.getExpiryUrgency())) {
+                all[n] = d;
+                n++;
+            }
+        }
+        FoodDonation[] result = new FoodDonation[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[i];
+        }
+        return result;
+    }
+
     public FoodDonation[] markExpiredDonations() {
         FoodDonation[] newlyExpired = new FoodDonation[donationCount];
         int n = 0;

@@ -23,6 +23,7 @@ public class FoodDonation {
     private String location;
     private String status;          // AVAILABLE, RESERVED, COMPLETED, EXPIRED
     private String description;     // optional details about the food (D3)
+    private String photoPath;       // path of an uploaded food photo (B7)
 
     public FoodDonation(String donationID, String donorID, String foodName,
                         String category, int quantity, String expiryDate,
@@ -46,6 +47,7 @@ public class FoodDonation {
         this.expiryDate = expiryDate;
         this.location = location;
         this.description = description == null ? "" : description;
+        this.photoPath = "";
         this.status = "AVAILABLE";
     }
 
@@ -54,6 +56,17 @@ public class FoodDonation {
                         String category, int quantity, int remainingQuantity,
                         String expiryDate, String location, String status,
                         String description)
+    {
+        this(donationID, donorID, foodName, category, quantity,
+                remainingQuantity, expiryDate, location, status,
+                description, "");
+    }
+
+    // Rebuild a donation with a photo path (B7, 11-field format)
+    public FoodDonation(String donationID, String donorID, String foodName,
+                        String category, int quantity, int remainingQuantity,
+                        String expiryDate, String location, String status,
+                        String description, String photoPath)
     {
         this.donationID = donationID;
         this.donorID = donorID;
@@ -65,6 +78,7 @@ public class FoodDonation {
         this.location = location;
         this.status = status;
         this.description = description == null ? "" : description;
+        this.photoPath = photoPath == null ? "" : photoPath;
     }
 
     public String getDonationID(){ 
@@ -97,6 +111,9 @@ public class FoodDonation {
     public String getDescription(){
         return description;
     }
+    public String getPhotoPath(){
+        return photoPath;
+    }
 
     // ---------- Setters (for editing a listing) ----------
     public void setFoodName(String foodName){
@@ -122,6 +139,10 @@ public class FoodDonation {
                     .replace("\r", " ")
                     .trim();
         }
+    }
+
+    public void setPhotoPath(String photoPath) {
+        this.photoPath = photoPath == null ? "" : photoPath.trim();
     }
 
     public void setRemainingQuantity(int remainingQuantity) {
@@ -193,12 +214,12 @@ public class FoodDonation {
         return "GREEN";        // more than 3 days left
     }
 
-    // File format (10 fields):
-    // donationID|donorID|foodName|category|quantity|remaining|expiry|location|status|description
+    // File format (11 fields):
+    // donationID|donorID|foodName|category|quantity|remaining|expiry|location|status|description|photoPath
     public String toFileString() {
         return donationID + "|" + donorID + "|" + foodName + "|" + category + "|"
                 + quantity + "|" + remainingQuantity + "|" + expiryDate + "|"
-                + location + "|" + status + "|" + description;
+                + location + "|" + status + "|" + description + "|" + photoPath;
     }
 
     @Override

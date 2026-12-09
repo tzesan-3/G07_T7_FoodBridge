@@ -178,10 +178,11 @@ public class AnnouncementManager {
             }
             if (found == -1) {
                 categories[n] = a.getCategory();
-                quantities[n] = a.getQuantityNeeded();
+                // remaining units still needed, not the original amount (B4)
+                quantities[n] = a.getQuantityRemaining();
                 n++;
             } else {
-                quantities[found] += a.getQuantityNeeded();
+                quantities[found] += a.getQuantityRemaining();
             }
         }
 
@@ -211,7 +212,8 @@ public class AnnouncementManager {
         return result;
     }
 
-    // Total distinct open needs and total units needed
+    // Total distinct open needs and total units still needed (B4:
+    // remaining quantity, so partially fulfilled needs count correctly)
     public int[] getDemandTotals() {
         int needs = 0;
         int units = 0;
@@ -219,7 +221,7 @@ public class AnnouncementManager {
             FoodAnnouncement a = announcements[i];
             if (a != null && FoodAnnouncement.OPEN.equals(a.getStatus())) {
                 needs++;
-                units += a.getQuantityNeeded();
+                units += a.getQuantityRemaining();
             }
         }
         return new int[]{needs, units};
@@ -258,11 +260,6 @@ public class AnnouncementManager {
         return true;
     }
 
-    // ---------- Donor: "I can donate" flow (D5) ----------
-
-    // Validate that a donor may respond to an announcement: it must be
-    // OPEN and the donor must not be the poster themselves.
-    // Returns the announcement, or throws with the reason.
     public FoodAnnouncement validateDonationIntent(String annID, String donorID)
             throws IllegalArgumentException {
 
@@ -280,10 +277,7 @@ public class AnnouncementManager {
         }
         return ann;
     }
-
-    // Called after the donor's donation (created from this announcement)
-    // is successfully saved: marks the announcement FULFILLED and
-    // notifies the recipient with the donation details.
+    
     public boolean respondWithDonation(String annID, String donorID,
                                        String donationID, int quantityDonated) {
         int index = findIndex(annID);
@@ -295,19 +289,52 @@ public class AnnouncementManager {
             return false;
         }
 
-        ann.setStatus(FoodAnnouncement.FULFILLED);
+        boolean justCompleted = ann.recordDonation(quantityDonated);
         saveAnnouncements();
 
         if (notificationManager != null) {
-            notificationManager.notify(ann.getRecipientID(),
-                    Notification.APPROVED,
-                    "Donor " + donorID + " donated " + quantityDonated
-                            + " units of " + ann.getFoodName()
-                            + " for your request (" + annID
-                            + ", donation " + donationID
-                            + "). Please arrange collection.");
+            if (justCompleted) {
+                notificationManager.notify(ann.getRecipientID(),
+                        Notification.APPROVED,
+                        "Your request for " + ann.getQuantityNeeded()
+                                + " units of " + ann.getFoodName()
+                                + " (" + annID + ") is now fully fulfilled! "
+                                + "Donor " + donorID + " donated the remaining "
+                                + quantityDonated + " units (donation "
+                                + donationID + "). Please arrange collection.");
+            } else {
+                notificationManager.notify(ann.getRecipientID(),
+                        Notification.INFO,
+                        "Donor " + donorID + " donated " + quantityDonated
+                                + " units of " + ann.getFoodName()
+                                + " for your request (" + annID
+                                + ", donation " + donationID + "). Progress: "
+                                + ann.getQuantityReceived() + "/"
+                                + ann.getQuantityNeeded()
+                                + " units. Still need "
+                                + ann.getQuantityRemaining() + ".");
+            }
         }
         return true;
+    }
+
+    public String[][] getOpenAnnouncementRows() {
+        FoodAnnouncement[] open = getOpenAnnouncements();
+        String[][] result = new String[open.length][10];
+        for (int i = 0; i < open.length; i++) {
+            FoodAnnouncement a = open[i];
+            result[i][0] = a.getAnnID();
+            result[i][1] = a.getFoodName();
+            result[i][2] = a.getCategory();
+            result[i][3] = String.valueOf(a.getQuantityNeeded());
+            result[i][4] = String.valueOf(a.getQuantityReceived());
+            result[i][5] = String.valueOf(a.getQuantityRemaining());
+            result[i][6] = String.valueOf((int) Math.round(a.getProgress() * 100));
+            result[i][7] = a.getArea();
+            result[i][8] = a.getRecipientID();
+            result[i][9] = String.valueOf(a.isUrgent());
+        }
+        return result;
     }
 
     public int getAnnouncementCount() {
@@ -362,7 +389,9 @@ public class AnnouncementManager {
                     continue;
                 }
                 String[] data = line.split("\\|", -1);
-                if (data.length == 9) {
+                // New 10-field format ends with qtyReceived (B4);
+                // old 9-field lines load with received = 0
+                if (data.length == 10 || data.length == 9) {
                     try {
                         int qty = Integer.parseInt(data[4]);
                         if (qty <= 0) {
@@ -375,9 +404,16 @@ public class AnnouncementManager {
                             System.out.println("Invalid announcement status: " + line);
                             continue;
                         }
+                        int qtyReceived = data.length == 10
+                                ? Integer.parseInt(data[9]) : 0;
+                        if (qtyReceived < 0 || qtyReceived > qty) {
+                            System.out.println("Invalid received quantity: " + line);
+                            continue;
+                        }
                         announcements[count] = new FoodAnnouncement(
                                 data[0], data[1], data[2], data[3], qty,
-                                data[5], data[6], data[7], data[8]);
+                                data[5], data[6], data[7], data[8],
+                                qtyReceived);
                         count++;
                     } catch (NumberFormatException e) {
                         System.out.println("Invalid announcement record: " + line);

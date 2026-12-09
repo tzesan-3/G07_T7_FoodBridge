@@ -61,6 +61,34 @@ public class NotificationManager {
         }
     }
 
+    // Expiry reminders for recipients (B6): for every donation that is
+    // reserved and expires within 1 day (RED urgency), notify each
+    // recipient holding a pending request on it.
+    public void notifyRecipientExpiryReminders(FoodDonation[] urgentReserved,
+                                               RequestManager requestManager) {
+        for (int i = 0; i < urgentReserved.length; i++) {
+            FoodDonation d = urgentReserved[i];
+            if (d == null) {
+                continue;
+            }
+            model.DonationRequest[] pending =
+                    requestManager.getAllRequests();
+            for (int j = 0; j < pending.length; j++) {
+                model.DonationRequest r = pending[j];
+                if (r == null || !"Pending".equals(r.getStatus())) {
+                    continue;
+                }
+                if (r.getDonationId().equals(d.getDonationID())) {
+                    notify(r.getRecipientId(), Notification.ALERT,
+                            "Reminder: the " + d.getFoodName()
+                                    + " you requested (" + r.getRequestId()
+                                    + ") expires on " + d.getExpiryDate()
+                                    + ". Please collect it soon.");
+                }
+            }
+        }
+    }
+
     // ---------- Queries for the notification centre ----------
     // All notifications for one user, newest first
     public Notification[] getNotifications(String userID) {
@@ -108,7 +136,48 @@ public class NotificationManager {
         }
     }
 
-    // All notifications 
+    // ---------- Filters and individual read state (B3) ----------
+
+    // Mark ONE notification as read by its ID (individual action)
+    public boolean markOneRead(String notifID) {
+        int index = findIndex(notifID);
+        if (index == -1 || notifications[index].isRead()) {
+            return false;
+        }
+        notifications[index].markRead();
+        return saveNotifications();
+    }
+
+    // Filtered notifications for one user, newest first.
+    // filter: "All" (default), "Unread" or "Read"
+    public Notification[] getNotifications(String userID, String filter) {
+        boolean unreadOnly = "Unread".equalsIgnoreCase(filter);
+        boolean readOnly = "Read".equalsIgnoreCase(filter);
+
+        Notification[] all = new Notification[count];
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            Notification notif = notifications[i];
+            if (notif == null || !notif.getUserID().equals(userID)) {
+                continue;
+            }
+            if (unreadOnly && notif.isRead()) {
+                continue;
+            }
+            if (readOnly && !notif.isRead()) {
+                continue;
+            }
+            all[n] = notif;
+            n++;
+        }
+        Notification[] result = new Notification[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = all[n - 1 - i];   // newest first
+        }
+        return result;
+    }
+
+    // All notifications
     public Notification[] getAllNotifications() {
         Notification[] result = new Notification[count];
         for (int i = 0; i < count; i++) {
