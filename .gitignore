@@ -25,3 +25,8 @@ replay_pid*
 build/
 dist/
 nbproject/private/
+
+# AI API key - never commit the real key
+data/config.txt
+# Feedback data
+data/feedback.txt

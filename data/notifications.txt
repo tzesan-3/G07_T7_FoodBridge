@@ -1,0 +1,4 @@
+N001|admin|NEW_REQUEST|Donor U006 listed Cola (10 units, KL) as D006.|08-12-2026 19:38|0
+N002|U006|NEW_REQUEST|Recipient U004 requested 5 units of Cola (D006).|08-12-2026 19:39|0
+N003|U006|COMPLETED|Recipient U004 completed the collection of 5 units of Cola (R001).|08-12-2026 19:41|0
+N004|admin|INFO|AI features are LIVE: Gemini API key detected.|08-12-2026 20:39|0

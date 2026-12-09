@@ -7,6 +7,7 @@ public class DonationRequest {
     private String donationId;
     private int quantity;
     private String status;
+    private String annID;          // community announcement this request came from (empty if none)
     
     public void createRequest(String req, String rcpt, String donation, int qty) {
         
@@ -33,6 +34,14 @@ public class DonationRequest {
         return quantity;
     }
 
+    public String getAnnID() {
+        return annID == null ? "" : annID;
+    }
+
+    public void setAnnID(String annID) {
+        this.annID = annID == null ? "" : annID;
+    }
+
     public String getStatus() {
         return status;
     }
@@ -43,7 +52,8 @@ public class DonationRequest {
      
     public String getRequestData() {
         return requestId + "|" + donationId + "|"
-                + recipientId + "|" + quantity + "|" + status;
+                + recipientId + "|" + quantity + "|" + status
+                + "|" + (annID == null ? "" : annID);
     }  
 }
 
