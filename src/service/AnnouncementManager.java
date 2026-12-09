@@ -111,6 +111,31 @@ public class AnnouncementManager {
         return true;
     }
 
+    // Give units back to an announcement when a linked request is
+    // cancelled (Bug fix: offered count was stuck after cancellation).
+    public void reverseDonation(String annID, int quantity) {
+        int index = findIndex(annID);
+        if (index == -1 || quantity <= 0) {
+            return;
+        }
+        FoodAnnouncement ann = announcements[index];
+        int before = ann.getQuantityReceived();
+        ann.setQuantityReceived(Math.max(0, before - quantity));
+        if (FoodAnnouncement.FULFILLED.equals(ann.getStatus())
+                && ann.getQuantityReceived() < ann.getQuantityNeeded()) {
+            ann.setStatus(FoodAnnouncement.OPEN);
+        }
+        saveAnnouncements();
+        if (notificationManager != null && before != ann.getQuantityReceived()) {
+            notificationManager.notify(ann.getRecipientID(),
+                    Notification.INFO,
+                    "A donation for your request " + ann.getFoodName()
+                            + " (" + annID + ") was cancelled. Progress back to "
+                            + ann.getQuantityReceived() + "/"
+                            + ann.getQuantityNeeded() + " units.");
+        }
+    }
+
     // ---------- Queries ----------
 
     // All OPEN announcements (the donor board), newest first
@@ -391,7 +416,7 @@ public class AnnouncementManager {
                 String[] data = line.split("\\|", -1);
                 // New 10-field format ends with qtyReceived (B4);
                 // old 9-field lines load with received = 0
-                if (data.length == 10 || data.length == 9) {
+                if (data.length == 11 || data.length == 10 || data.length == 9) {
                     try {
                         int qty = Integer.parseInt(data[4]);
                         if (qty <= 0) {
@@ -414,6 +439,9 @@ public class AnnouncementManager {
                                 data[0], data[1], data[2], data[3], qty,
                                 data[5], data[6], data[7], data[8],
                                 qtyReceived);
+                        if (data.length >= 11) {
+                            announcements[count].setPhotoPath(data[10]);
+                        }
                         count++;
                     } catch (NumberFormatException e) {
                         System.out.println("Invalid announcement record: " + line);

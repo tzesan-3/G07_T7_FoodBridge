@@ -78,6 +78,12 @@ public class RequestManager {
     // Submit a request and reserve food quantity
     public void submitRequest(String rcpt, String donation, int qty)
             throws InvalidRequestException {
+        submitRequest(rcpt, donation, qty, "");
+    }
+
+    // Submit a request, optionally linked to a community announcement.
+    public void submitRequest(String rcpt, String donation, int qty, String annID)
+            throws InvalidRequestException {
 
         if (!safeToSave) {
             throw new InvalidRequestException("Request storage is not ready.");
@@ -89,6 +95,7 @@ public class RequestManager {
         String oldStatus = food.getStatus();
 
         addRequest(rcpt, donation, qty);
+        requests[count - 1].setAnnID(annID);
 
         if (!food.reduceQuantity(qty)) {
             count--;
@@ -460,7 +467,7 @@ public class RequestManager {
             while (reader.hasNextLine() && count < requests.length) {
                 String line = reader.nextLine();
                 String[] data = line.split("\\|", -1);
-                if (data.length == 5) {
+                if (data.length == 6 || data.length == 5) {
                     try {
                         if (isInvalidId(data[0]) || isInvalidId(data[1]) || isInvalidId(data[2])) {
                             System.out.println("Invalid ID: " + line);
@@ -490,6 +497,9 @@ public class RequestManager {
                                 data[0], data[2], data[1], qty);
 
                         request.setStatus(data[4]);
+                        if (data.length == 6) {
+                            request.setAnnID(data[5]);
+                        }
                         requests[count] = request;
                         count++;
                     } catch (NumberFormatException e) {

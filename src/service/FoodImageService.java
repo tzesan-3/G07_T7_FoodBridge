@@ -52,11 +52,9 @@ public class FoodImageService {
     }
 
     public String getImageFor(String foodName, String category) {
-        String bundled = getBundledCategoryImage(category);
-        if (bundled != null) {
-            return bundled;
-        }
-        return "data/images/placeholder.jpg";
+        // No bundled fallback: when SerpAPI finds nothing, return null and
+        // the frontend shows the broken-image placeholder instead.
+        return null;
     }
 
     // Image priority with an uploaded photo (B7):

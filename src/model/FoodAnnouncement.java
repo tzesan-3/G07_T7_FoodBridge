@@ -20,6 +20,7 @@ public class FoodAnnouncement {
     private String status;
     private String dateCreated;
     private int quantityReceived;  // donated towards this need so far (B4)
+    private String photoPath;      // AI-searched reference photo (empty if none)
 
     public FoodAnnouncement(String annID, String recipientID, String foodName,
                             String category, int quantityNeeded, String area,
@@ -141,7 +142,7 @@ public class FoodAnnouncement {
     public String toFileString() {
         return annID + "|" + recipientID + "|" + foodName + "|" + category + "|"
                 + quantityNeeded + "|" + area + "|" + notes + "|" + status
-                + "|" + dateCreated + "|" + quantityReceived;
+                + "|" + dateCreated + "|" + quantityReceived + "|" + (photoPath == null ? "" : photoPath);
     }
 
     @Override
@@ -151,5 +152,24 @@ public class FoodAnnouncement {
                 + " [requested by " + recipientID + "]"
                 + (quantityReceived > 0 ? " received " + quantityReceived
                         + "/" + quantityNeeded : "");
+    }
+
+    public void setQuantityReceived(int quantityReceived) {
+        this.quantityReceived = quantityReceived < 0 ? 0 : quantityReceived;
+        if (status.equals(FULFILLED) && quantityReceived < quantityNeeded) {
+            status = OPEN;
+        }
+        if (quantityReceived >= quantityNeeded && OPEN.equals(status)) {
+            quantityReceived = quantityNeeded;
+            status = FULFILLED;
+        }
+    }
+
+    public String getPhotoPath() {
+        return photoPath == null ? "" : photoPath;
+    }
+
+    public void setPhotoPath(String photoPath) {
+        this.photoPath = photoPath == null ? "" : photoPath;
     }
 }

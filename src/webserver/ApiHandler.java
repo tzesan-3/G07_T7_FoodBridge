@@ -149,6 +149,8 @@ public class ApiHandler implements HttpHandler {
                 listCommunity(ex);
             } else if (route.equals("POST /api/community")) {
                 postAnnouncement(ex);
+            } else if (route.equals("POST /api/community/close")) {
+                closeCommunity(ex);
             } else if (route.equals("POST /api/community/respond")) {
                 respondCommunity(ex);
             } else if (route.equals("GET /api/feedback")) {
@@ -527,7 +529,8 @@ public class ApiHandler implements HttpHandler {
         requestManager.submitRequest(
                 body.getString("recipientID", ""),
                 body.getString("donationID", ""),
-                body.getInt("qty", 0));
+                body.getInt("qty", 0),
+                body.getString("annID", ""));
         DonationRequest created = requestManager.getAllRequests()[
                 requestManager.getRequestCount() - 1];
         Http.ok(ex, requestJson(created));
@@ -535,10 +538,17 @@ public class ApiHandler implements HttpHandler {
 
     private void cancelRequest(HttpExchange ex) throws Exception {
         Json.JsonObj body = Http.readJson(ex);
-        requestManager.cancelRequest(body.getString("requestID", ""),
+        String reqId = body.getString("requestID", "");
+        // If the request came from a community announcement, give the
+        // offered units back before cancelling.
+        DonationRequest linked = requestManager.getRequest(reqId);
+        String annId = linked != null ? linked.getAnnID() : "";
+        if (annId != null && !annId.isBlank()) {
+            announcementManager.reverseDonation(annId, linked.getQuantity());
+        }
+        requestManager.cancelRequest(reqId,
                 body.getString("recipientID", ""));
-        Http.ok(ex, requestJson(requestManager.getRequest(
-                body.getString("requestID", ""))));
+        Http.ok(ex, requestJson(requestManager.getRequest(reqId)));
     }
 
     private void completeRequest(HttpExchange ex) throws Exception {
@@ -632,6 +642,13 @@ public class ApiHandler implements HttpHandler {
                 body.getInt("qtyNeeded", 0),
                 body.getString("area", ""),
                 body.getString("notes", ""));
+        // Attach an AI-searched reference photo for the requested food.
+        String photo = imageService.getEnhancedImageFor(
+                ann.getFoodName(), ann.getCategory());
+        if (photo != null && !photo.isBlank()) {
+            ann.setPhotoPath(photo);
+            announcementManager.saveAnnouncements();
+        }
         Http.ok(ex, announcementJson(ann));
     }
 
@@ -642,10 +659,35 @@ public class ApiHandler implements HttpHandler {
         String donationId = body.getString("donationID", "");
         int qty = body.getInt("qty", 0);
         announcementManager.validateDonationIntent(annId, donorId);
+        FoodAnnouncement ann = announcementManager.findAnnouncementByID(annId);
         boolean ok = announcementManager.respondWithDonation(
                 annId, donorId, donationId, qty);
         if (!ok) {
             Http.sendError(ex, 400, "Could not apply the donation to the request.");
+            return;
+        }
+        // Create a Pending request on behalf of the requester so the
+        // donation appears in their My Requests with collection status
+        // (bug fix: community fulfilment used to skip My Requests).
+        if (ann != null && !ann.getRecipientID().isBlank()) {
+            try {
+                requestManager.submitRequest(ann.getRecipientID(),
+                        donationId, qty, annId);
+            } catch (Exception e) {
+                System.out.println("Community request creation failed: "
+                        + e.getMessage());
+            }
+        }
+        Http.ok(ex, announcementJson(announcementManager.findAnnouncementByID(annId)));
+    }
+
+    private void closeCommunity(HttpExchange ex) throws Exception {
+        Json.JsonObj body = Http.readJson(ex);
+        String annId = body.getString("annID", "");
+        String recipientId = body.getString("recipientID", "");
+        boolean ok = announcementManager.closeAnnouncement(annId, recipientId);
+        if (!ok) {
+            Http.sendError(ex, 400, "Could not close this request.");
             return;
         }
         Http.ok(ex, announcementJson(announcementManager.findAnnouncementByID(annId)));
@@ -922,8 +964,9 @@ public class ApiHandler implements HttpHandler {
             return;
         }
         String category = Http.query(ex, "category");
-        // SerpAPI live photo first (when key configured), falling back to
-        // the bundled offline category illustration.
+        // SerpAPI live photo first (when key configured). If nothing is
+        // found, src is null and the frontend shows the broken-image
+        // placeholder instead of any bundled illustration.
         String src = imageService.getEnhancedImageFor(q,
                 category == null ? "Other" : category);
         if (src == null || src.isBlank()) {
@@ -1036,7 +1079,8 @@ public class ApiHandler implements HttpHandler {
                 {"recipientName", Json.str(recipient != null ? recipient.getname() : "")},
                 {"qty", Json.num(r.getQuantity())},
                 {"status", Json.str(r.getStatus())},
-                {"expiry", Json.str(food != null ? food.getExpiryDate() : "")}});
+                {"expiry", Json.str(food != null ? food.getExpiryDate() : "")},
+                {"annID", Json.str(r.getAnnID())}});
     }
 
     private String bookingJson(CollectionBooking b) {
@@ -1065,7 +1109,8 @@ public class ApiHandler implements HttpHandler {
                 {"area", Json.str(a.getArea())},
                 {"notes", Json.str(a.getNotes())},
                 {"status", Json.str(a.getStatus())},
-                {"date", Json.str(a.getDateCreated())}});
+                {"date", Json.str(a.getDateCreated())},
+                {"photoPath", Json.str(prefixPhoto(a.getPhotoPath()))}});
     }
 
     private String feedbackJson(Feedback f) {
