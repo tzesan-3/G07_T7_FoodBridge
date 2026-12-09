@@ -1,0 +1,44 @@
+Image credits (all from Wikimedia Commons, free licenses):
+
+bakery.jpg: File:Wonder Bread Store, I-80, Rock Springs, Wyoming.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Wonder_Bread_Store,_I-80,_Rock_Springs,_Wyoming.jpg
+    Author: The Library of Congress from Washington, DC, United States
+    License: No restrictions
+fruits.jpg: File:Tricycle Loaded with Baskets of Tropical Fruits.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Tricycle_Loaded_with_Baskets_of_Tropical_Fruits.jpg
+    Author: PAULIX04
+    License: CC BY-SA 4.0
+vegetables.jpg: File:Vegetable stalls at Valencia Public Market 03.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Vegetable_stalls_at_Valencia_Public_Market_03.jpg
+    Author: IndayLiburan
+    License: CC BY-SA 4.0
+grains.jpg: File:Masoori Rice (5193854729).jpg
+    Source: https://commons.wikimedia.org/wiki/File:Masoori_Rice_(5193854729).jpg
+    Author: Leslie Seaton from Seattle, WA, USA
+    License: CC BY 2.0
+dairy.jpg: File:Sumerian scene, milking cows and making dairy products. From the facade of the Temple of Ninhursag at Tell al-'Ubaid, Iraq, 2800-2600 BCE. Iraq Museum.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Sumerian_scene,_milking_cows_and_making_dairy_products._From_the_facade_of_the_Temple_of_Ninhursag_at_Tell_al-%27Ubaid,_Iraq,_2800-2600_BCE._Iraq_Museum.jpg
+    Author: Osama Shukir Muhammed Amin FRCP(Glasg)
+    License: CC BY-SA 4.0
+canned_food.jpg: File:-2022-10-29 Tin Ham display, Morrisons, Cromer.JPG
+    Source: https://commons.wikimedia.org/wiki/File:-2022-10-29_Tin_Ham_display,_Morrisons,_Cromer.JPG
+    Author: Kolforn (Kolforn)
+I'd appreciate if you could mail me (Kolforn@gmail.com) if you
+    License: CC BY-SA 4.0
+drinks.jpg: File:TT Various punches.jpg
+    Source: https://commons.wikimedia.org/wiki/File:TT_Various_punches.jpg
+    Author: Grueslayer
+    License: CC BY-SA 4.0
+other.jpg: File:Packaging of food products in Israel, April 2024 09.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Packaging_of_food_products_in_Israel,_April_2024_09.jpg
+    Author: Chenspec
+    License: CC BY-SA 4.0
+
+cooked_food.jpg: File:Take away lunch, sandwich and coffee, at Le Bon Choix, Brisbane.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Take_away_lunch,_sandwich_and_coffee,_at_Le_Bon_Choix,_Brisbane.jpg
+    Author: Kgbo
+    License: CC BY-SA 4.0
+placeholder.jpg: File:Pct food bank pct.jpg
+    Source: https://commons.wikimedia.org/wiki/File:Pct_food_bank_pct.jpg
+    Author: Dasari swapnamahesh
+    License: CC BY-SA 4.0

@@ -70,7 +70,7 @@ public class GeminiService {
         }
         HttpURLConnection conn = null;
         try {
-            String model = "gemini-2.0-flash";
+            String model = "gemini-3.5-flash-lite";
             URL url = new URL(
                     "https://generativelanguage.googleapis.com/v1beta/models/"
                             + model + ":generateContent?key=" + apiKey);
@@ -126,14 +126,26 @@ public class GeminiService {
     }
 
     // Extract the first text part from the Gemini JSON response
-    // without any external JSON library.
+    // without any external JSON library. Tolerates whitespace
+    // around the colon ("text":"..." and "text": "...").
     private String extractText(String json) {
-        String marker = "\"text\":\"";
-        int start = json.indexOf(marker);
-        if (start == -1) {
+        int key = json.indexOf("\"text\"");
+        if (key == -1) {
             return null;
         }
-        start += marker.length();
+        int colon = json.indexOf(':', key + 6);
+        if (colon == -1) {
+            return null;
+        }
+        int start = colon + 1;
+        while (start < json.length()
+                && (json.charAt(start) == ' ' || json.charAt(start) == '\t')) {
+            start++;
+        }
+        if (start >= json.length() || json.charAt(start) != '"') {
+            return null;
+        }
+        start++;
         StringBuilder sb = new StringBuilder();
         for (int i = start; i < json.length(); i++) {
             char c = json.charAt(i);
