@@ -2,3 +2,4 @@ U001|Donor Demo|donor@foodbridge.test|demo123|Donor|Organisation||||
 U002|Ali|ali@test.com|123456|Donor|Individual||||data/photos/U002_profile.jpg
 U003|Recipient Demo|recipient@foodbridge.test|demo123|Recipient|-||||
 U004|Pertubuhan PJ|ngo@test.com|123456|Recipient|-||||
+U005|Ali|ali@test.com|123456|Recipient|-||||
