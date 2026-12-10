@@ -1,1 +1,5 @@
-R001|D001|U004|20|Pending
+R001|D001|U004|20|Pending|
+R002|D008|U007|1|Completed|
+R003|D005|U007|10|Pending|
+R004|D007|U007|1|Cancelled|
+R005|D001|U003|10|Completed|

@@ -1,0 +1,3 @@
+B001|R002|11-12-2026|01:25|The Store, Sri Petaling|SCHEDULED|https://www.google.com/maps/dir/?api=1&destination=The+Store,+Sri+Petaling
+B002|R003|10-12-2026|11:28|Kuala Lumpur|SCHEDULED|https://www.google.com/maps/dir/?api=1&destination=Kuala+Lumpur
+B003|R005|11-12-2026|19:13|Kuala Lumpur|SCHEDULED|https://www.google.com/maps/dir/?api=1&destination=Kuala+Lumpur
